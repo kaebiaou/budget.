@@ -82,9 +82,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .hidden{display:none!important}
 .empty{text-align:center;padding:24px 8px;color:var(--muted)}
 .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--soft);color:var(--muted)}
+#lock{display:none}
+body.locked>header,body.locked>main,body.locked>nav,body.locked>dialog{display:none!important}
+body.locked #lock{display:flex;min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;padding:16px}
+#lock form{width:100%;max-width:360px;padding:20px;margin:0}
+#lock img{display:block;margin:0 auto 10px;border-radius:12px}
+#lock h2{text-align:center;font-size:18px}
+#lock .btn{width:100%;margin-top:8px}
+.btn.lien{border-color:transparent;background:none;color:var(--brand)}
+.lkerr{min-height:1.4em;margin:8px 0 0}
+.code8{font:700 26px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-align:center;background:var(--soft);border-radius:10px;padding:10px;margin:10px 0;user-select:all}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="lock"></div>
 <header>
   <div class="row">
     <span id="syncdot" title="Synchronisation"></span>
@@ -266,7 +277,7 @@ const FH = {
   async db() { return new Promise((res, rej) => { const o = indexedDB.open("budgetperso", 1); o.onupgradeneeded = () => o.result.createObjectStore("kv"); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); }); },
   async load() { try { const db = await this.db(); return await new Promise(r => { const g = db.transaction("kv").objectStore("kv").get("fh"); g.onsuccess = () => r(g.result || null); g.onerror = () => r(null); }); } catch (e) { return null; } },
   async store(h) { try { const db = await this.db(); db.transaction("kv", "readwrite").objectStore("kv").put(h, "fh"); } catch (e) {} },
-  async forget() { this.handle = null; try { const db = await this.db(); db.transaction("kv", "readwrite").objectStore("kv").delete("fh"); } catch (e) {} },
+  async forget() { this.handle = null; try { const db = await this.db(); await new Promise(r => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").delete("fh"); t.oncomplete = t.onerror = t.onabort = r; }); } catch (e) {} },
   async perm(ask) { if (!this.handle) return false; const o = { mode: "readwrite" }; if (await this.handle.queryPermission(o) === "granted") return true; return ask ? (await this.handle.requestPermission(o)) === "granted" : false; }
 };
 const Sync = {
@@ -657,9 +668,14 @@ function renderReglages() {
     <button class="btn" onclick="exporterJSON()">Sauvegarde (JSON)</button>
     <button class="btn" onclick="importerJSON()">Restaurer / fusionner un JSON</button></div>
     <p class="small muted">L'import Excel lit chaque onglet (ex. « DEC 2026 ») : codes en colonne B, rubriques en C, montants en D, ligne SALAIRE comme revenu, et la période dans le titre.</p></div>
+  <div class="card"><h2>Sécurité</h2>
+    <p class="small muted">Le mot de passe est propre à cet appareil. L'application se verrouille à chaque ouverture et après 5 minutes sans activité.</p>
+    <div class="btns"><button class="btn" onclick="dlgChangerPwd()">Changer le mot de passe</button>
+    <button class="btn" onclick="dlgNouveauCode()">Nouveau code de secours</button>
+    <button class="btn" onclick="Lock.verrouiller()">Verrouiller maintenant</button></div></div>
   <div class="card"><h2>Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
     <div class="btns"><button class="btn bad" onclick="toutEffacer()">Effacer les données de cet appareil</button></div></div>
-  <p class="small muted" style="text-align:center">Budget Perso · v1.0</p>`;
+  <p class="small muted" style="text-align:center">Budget Perso · v1.1</p>`;
 }
 async function lierFichier(open) {
   try {
@@ -765,15 +781,159 @@ function openDlg(html) { const d = $("#dlg"); d.innerHTML = html; if (!d.open) d
 function closeDlg() { $("#dlg").close(); }
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeDlg(); });
 
+/* ==================== Verrouillage par mot de passe ==================== */
+// Propre à chaque appareil. Seules des empreintes (PBKDF2 + sel) sont enregistrées, jamais le mot de passe.
+const LS_LOCK = "budgetperso.lock.v1";
+const PWD_MIN = 4, LOCK_DELAI = 5 * 60 * 1000, ESSAIS_MAX = 5, ATTENTE = 30 * 1000;
+const Lock = {
+  locked: true, last: now(), dlgOuvert: false,
+  get() { try { return JSON.parse(localStorage.getItem(LS_LOCK) || "null"); } catch (e) { return null; } },
+  set(r) { localStorage.setItem(LS_LOCK, JSON.stringify(r)); },
+  async hash(txt, sel) {
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(txt.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+    return b64url(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(sel), iterations: 200000 }, k, 256));
+  },
+  async empreinte(txt) { const s = b64url(crypto.getRandomValues(new Uint8Array(16))); return { s, h: await this.hash(txt, s) }; },
+  // Vérifie "pwd" ou "code" ; renvoie "" si correct, sinon le message d'erreur.
+  async verifier(champ, txt) {
+    let r = this.get(); if (!r) return "Aucun mot de passe défini";
+    const reste = (r.bloque || 0) - now();
+    if (reste > 0) return `Trop d'essais. Réessayez dans ${Math.ceil(reste / 1000)} s.`;
+    const ok = await this.hash(txt, r[champ].s) === r[champ].h;
+    r = this.get(); if (!r) return "Aucun mot de passe défini";
+    if (ok) { r.essais = 0; r.bloque = 0; this.set(r); return ""; }
+    r.essais = (r.essais || 0) + 1;
+    const stop = r.essais >= ESSAIS_MAX;
+    if (stop) { r.essais = 0; r.bloque = now() + ATTENTE; }
+    this.set(r);
+    return (champ === "pwd" ? "Mot de passe incorrect." : "Code de secours incorrect.") + (stop ? ` Réessayez dans ${ATTENTE / 1000} s.` : "");
+  },
+  nouveauCode() {
+    const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = "";
+    while (c.length < 8) for (const x of crypto.getRandomValues(new Uint8Array(16))) if (x < 248 && c.length < 8) c += A[x % 31];
+    return c;
+  },
+  async definir(pwd) { const c = this.nouveauCode(); this.set({ pwd: await this.empreinte(pwd), code: await this.empreinte(c) }); return c; },
+  verrouiller() {
+    if (this.locked) return;
+    this.locked = true; const d = $("#dlg"); this.dlgOuvert = d.open; if (d.open) d.close();
+    document.body.classList.add("locked"); ecranSaisie();
+  },
+  ouvrir() {
+    this.locked = false; this.last = now(); $("#lock").innerHTML = ""; document.body.classList.remove("locked");
+    render(); Sync.run();
+    if (this.dlgOuvert) { this.dlgOuvert = false; $("#dlg").showModal(); }
+  },
+  controler() { if (!this.locked && now() - this.last > LOCK_DELAI) this.verrouiller(); }
+};
+const normCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const fmtCode = c => c.slice(0, 4) + "-" + c.slice(4);
+const erreurPwd = (a, b) => a.length < PWD_MIN ? `Le mot de passe doit contenir au moins ${PWD_MIN} caractères.` : a !== b ? "Les deux mots de passe sont différents." : "";
+const champPwd = (id, lib, auto) => `<label class="f" for="${id}">${lib}</label><input id="${id}" type="password" autocomplete="${auto}" autocapitalize="off" spellcheck="false">`;
+const voirPwd = `<label class="f"><input type="checkbox" class="voir" style="width:auto"> Afficher</label>`;
+// Branche un formulaire : fn renvoie un message d'erreur, ou "" si tout va bien.
+function brancher(form, fn) {
+  const err = form.querySelector(".lkerr"), b = form.querySelector("button[type=submit]"), v = form.querySelector(".voir");
+  const champs = [...form.querySelectorAll("input[type=password]")];
+  if (v) v.onchange = () => champs.forEach(i => { i.type = v.checked ? "text" : "password"; });
+  form.onsubmit = async e => {
+    e.preventDefault(); if (b.disabled) return; b.disabled = true; err.textContent = "";
+    try { err.textContent = await fn() || ""; } catch (x) { err.textContent = "Erreur : " + (x.message || x); }
+    b.disabled = false;
+  };
+}
+function ecran(html, fn) {
+  $("#lock").innerHTML = `<form class="card"><img src="icon-192.png" alt="" width="56" height="56">${html}</form>`;
+  const f = $("#lock form"); if (fn) brancher(f, fn); f.querySelector("input")?.focus(); return f;
+}
+function ecranCreation() {
+  ecran(`<h2>Créez votre mot de passe</h2>
+    <p class="small muted">Il sera demandé à chaque ouverture de l'application sur cet appareil. ${PWD_MIN} caractères minimum, chiffres ou lettres.</p>
+    ${champPwd("lk_a", "Mot de passe", "new-password")}${champPwd("lk_b", "Confirmez le mot de passe", "new-password")}${voirPwd}
+    <p class="lkerr neg small" role="alert"></p><button class="btn pri" type="submit">Enregistrer</button>`, async () => {
+    const p = $("#lk_a").value, e = erreurPwd(p, $("#lk_b").value); if (e) return e;
+    ecranCode(await Lock.definir(p));
+  });
+}
+function ecranSaisie() {
+  if (!Lock.get()) { ecranCreation(); return; }
+  ecran(`<h2>Budget Perso</h2>${champPwd("lk_p", "Mot de passe", "current-password")}${voirPwd}
+    <p class="lkerr neg small" role="alert"></p><button class="btn pri" type="submit">Ouvrir</button>
+    <button class="btn lien" type="button" onclick="ecranOubli()">Mot de passe oublié ?</button>`, async () => {
+    const e = await Lock.verifier("pwd", $("#lk_p").value);
+    if (e) { $("#lk_p").select(); return e; }
+    Lock.ouvrir();
+  });
+}
+function ecranOubli() {
+  ecran(`<h2>Réinitialiser le mot de passe</h2>
+    <p class="small muted">Saisissez le code de secours noté à la création du mot de passe. Vos données sont conservées.</p>
+    <label class="f" for="lk_c">Code de secours</label><input id="lk_c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+    ${champPwd("lk_a", "Nouveau mot de passe", "new-password")}${champPwd("lk_b", "Confirmez le mot de passe", "new-password")}${voirPwd}
+    <p class="lkerr neg small" role="alert"></p><button class="btn pri" type="submit">Réinitialiser</button>
+    <button class="btn" type="button" onclick="ecranSaisie()">Retour</button>
+    <button class="btn lien" type="button" onclick="ecranEffacer()">Je n'ai plus le code de secours</button>`, async () => {
+    const p = $("#lk_a").value, e = erreurPwd(p, $("#lk_b").value) || await Lock.verifier("code", normCode($("#lk_c").value));
+    if (e) return e;
+    ecranCode(await Lock.definir(p));
+  });
+}
+function ecranEffacer() {
+  const sync = Tok.get() || FH.handle;
+  ecran(`<h2>Repartir de zéro sur cet appareil</h2>
+    <p class="small">Sans le code de secours, il faut effacer les données de cet appareil, puis créer un nouveau mot de passe.</p>
+    <p class="small ${sync ? "" : "neg"}">${sync ? "Votre fichier OneDrive n'est pas effacé : reconnectez OneDrive ensuite pour retrouver vos données. Les saisies pas encore synchronisées seront perdues."
+      : "Attention : aucune synchronisation n'est active sur cet appareil. Les données qui ne sont que sur cet appareil seront définitivement perdues."}</p>
+    <label class="f" for="lk_e">Tapez EFFACER pour confirmer</label><input id="lk_e" autocomplete="off" autocapitalize="characters">
+    <p class="lkerr neg small" role="alert"></p><button class="btn bad" type="submit">Effacer et recommencer</button>
+    <button class="btn" type="button" onclick="ecranOubli()">Retour</button>`, async () => {
+    if (norm($("#lk_e").value).trim() !== "EFFACER") return "Tapez EFFACER pour confirmer.";
+    clearTimeout(Sync.timer); await FH.forget();
+    Tok.clear(); CFG.mois = ""; CFG.vue = "budget"; delete CFG.lastSync; saveCfg();
+    localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_LOCK); location.reload();
+  });
+}
+const blocCode = c => `<p class="small">Notez ce code et gardez-le en lieu sûr, hors de cet appareil. Il permet de choisir un nouveau mot de passe si vous oubliez le vôtre. Il ne sera plus affiché.</p><p class="code8">${fmtCode(c)}</p>`;
+function ecranCode(c) {
+  ecran(`<h2>Votre code de secours</h2>${blocCode(c)}
+    <label class="f"><input type="checkbox" id="lk_ok" style="width:auto"> J'ai noté le code</label>
+    <p class="lkerr neg small" role="alert"></p><button class="btn pri" type="submit">Continuer</button>`, async () => {
+    if (!$("#lk_ok").checked) return "Notez le code, puis cochez la case.";
+    Lock.ouvrir();
+  });
+}
+function dlgChangerPwd() {
+  openDlg(`<form><h2 style="margin-top:0">Changer le mot de passe</h2>
+    ${champPwd("cp_o", "Mot de passe actuel", "current-password")}${champPwd("cp_a", "Nouveau mot de passe", "new-password")}${champPwd("cp_b", "Confirmez le nouveau mot de passe", "new-password")}${voirPwd}
+    <p class="lkerr neg small" role="alert"></p>
+    <div class="btns" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDlg()">Annuler</button><button class="btn pri" type="submit">Enregistrer</button></div></form>`);
+  brancher($("#dlg form"), async () => {
+    const p = $("#cp_a").value, e = erreurPwd(p, $("#cp_b").value) || await Lock.verifier("pwd", $("#cp_o").value); if (e) return e;
+    const emp = await Lock.empreinte(p); Lock.set(Object.assign(Lock.get(), { pwd: emp }));
+    closeDlg(); toast("Mot de passe changé");
+  });
+}
+function dlgNouveauCode() {
+  openDlg(`<form><h2 style="margin-top:0">Nouveau code de secours</h2><p class="small muted">L'ancien code ne fonctionnera plus.</p>
+    ${champPwd("nc_p", "Mot de passe actuel", "current-password")}<p class="lkerr neg small" role="alert"></p>
+    <div class="btns" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDlg()">Annuler</button><button class="btn pri" type="submit">Créer le code</button></div></form>`);
+  brancher($("#dlg form"), async () => {
+    const e = await Lock.verifier("pwd", $("#nc_p").value); if (e) return e;
+    const c = Lock.nouveauCode(), emp = await Lock.empreinte(c); Lock.set(Object.assign(Lock.get(), { code: emp }));
+    openDlg(`<h2 style="margin-top:0">Votre code de secours</h2>${blocCode(c)}<div class="btns" style="justify-content:flex-end"><button class="btn pri" onclick="closeDlg()">J'ai noté le code</button></div>`);
+  });
+}
+["pointerdown", "keydown", "input", "wheel", "touchmove"].forEach(t => document.addEventListener(t, () => { Lock.controler(); if (!Lock.locked) Lock.last = now(); }, { capture: true, passive: true }));
+setInterval(() => Lock.controler(), 10000);
+
 /* ==================== Démarrage ==================== */
 $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setVue(b.dataset.v); });
 $("#moisSel").addEventListener("change", e => { CFG.mois = e.target.value; saveCfg(); render(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") Sync.run(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; Lock.controler(); if (!Lock.locked) Sync.run(); });
 (async function init() {
   try { await odHandleRedirect(); } catch (e) { toast("Connexion OneDrive : " + e.message, 5000); }
   FH.handle = await FH.load();
-  render();
-  Sync.run();
+  ecranSaisie(); // render() et la synchro démarrent après le déverrouillage
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>
