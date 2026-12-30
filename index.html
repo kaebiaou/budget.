@@ -42,6 +42,7 @@ nav button.on{color:var(--brand);font-weight:600}
 .muted{color:var(--muted)}.small{font-size:12px}
 .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
 .btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+.btn.ecoute{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn.bad{color:var(--bad)}
 .btn:disabled{opacity:.5}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
@@ -308,7 +309,7 @@ const Sync = {
       D = merged; save(false);
       CFG.lastSync = now(); saveCfg();
       this.set("ok", "Synchronisé à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
-      if (changed) render();
+      if (changed) renderSansPerte();
     } catch (e) { this.set("err", e.message || String(e)); }
     finally { this.running = false; }
   }
@@ -327,7 +328,7 @@ function render() {
   renderHeader();
   ({ budget: renderBudget, depense: renderDepense, soldes: renderSoldes, rapports: renderRapports, reglages: renderReglages }[CFG.vue] || renderBudget)();
 }
-function setVue(v) { CFG.vue = v; saveCfg(); render(); window.scrollTo(0, 0); }
+function setVue(v) { Voix.annuler(); CFG.vue = v; saveCfg(); render(); window.scrollTo(0, 0); }
 
 /* ---------- Budget (allocations) ---------- */
 function renderBudget() {
@@ -486,6 +487,7 @@ function renderDepense() {
   const last = CFG.lastRub && rs.find(r => r.id === CFG.lastRub) ? CFG.lastRub : rs[0]?.id;
   const def = (m.debut <= today() && today() <= m.fin) ? today() : (m.debut || today());
   let html = `<div class="card"><h2>Valider une dépense</h2>
+    ${VX_HTML}
     <label class="f">Rubrique</label>
     <select id="dp_r">${rs.map(r => { const rest = alloue(k, r.id) - (dp[r.id] || 0); return `<option value="${r.id}" ${r.id === last ? "selected" : ""}>${esc(r.code)} · ${esc(r.libelle.split("\n")[0])} (reste ${fmtN(rest)})</option>`; }).join("")}</select>
     <div id="dp_info" class="small" style="margin-top:6px"></div>
@@ -499,10 +501,10 @@ function renderDepense() {
   if (list.length > 60) html += `<p class="small muted">… ${list.length - 60} plus anciennes (voir Soldes › rubrique)</p>`;
   html += `</div>`;
   main.innerHTML = html;
-  const info = () => { const rid = $("#dp_r").value; if (!rid) return; const a = alloue(k, rid), s = dp[rid] || 0, v = parseAmt($("#dp_m").value), rest = a - s;
+  const info = () => { const rid = $("#dp_r").value; if (!rid) { $("#dp_info").textContent = ""; return; } const a = alloue(k, rid), s = dp[rid] || 0, v = parseAmt($("#dp_m").value), rest = a - s;
     $("#dp_info").innerHTML = `Plafond ${fmt(a)} · déjà dépensé ${fmt(s)} · reste <b class="${rest < 0 ? "neg" : "pos"}">${fmt(rest)}</b>` +
       (v ? ` · après validation <b class="${rest - v < 0 ? "neg" : "pos"}">${fmt(rest - v)}</b>` : ""); };
-  $("#dp_r").onchange = info; $("#dp_m").oninput = info; info();
+  $("#dp_r").onchange = info; $("#dp_m").oninput = info; info(); vxBrancher();
   $("#dp_ok").onclick = () => {
     const rid = $("#dp_r").value, v = parseAmt($("#dp_m").value);
     if (!rid) { toast("Choisissez une rubrique"); return; }
@@ -513,6 +515,184 @@ function renderDepense() {
     CFG.lastRub = rid; saveCfg(); save(); toast("Dépense validée : " + fmt(v)); renderDepense();
   };
 }
+/* ---------- Dépense dictée ---------- */
+// La phrase dictée (ou tapée) remplit le formulaire ; rien n'est enregistré sans « Valider la dépense ».
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+const NB_MOTS = {ZERO:0,UN:1,UNE:1,DEUX:2,TROIS:3,QUATRE:4,CINQ:5,SIX:6,SEPT:7,HUIT:8,NEUF:9,DIX:10,ONZE:11,DOUZE:12,TREIZE:13,QUATORZE:14,QUINZE:15,SEIZE:16,VINGT:20,VINGTS:20,TRENTE:30,QUARANTE:40,CINQUANTE:50,SOIXANTE:60,SEPTANTE:70,HUITANTE:80,NONANTE:90};
+const NB_MULT = {CENT:100,CENTS:100,MILLE:1000,MIL:1000,MILLES:1000,MILLION:1e6,MILLIONS:1e6};
+const JOURS = ["DIMANCHE","LUNDI","MARDI","MERCREDI","JEUDI","VENDREDI","SAMEDI"];
+const VX_MOIS = {JANVIER:1,FEVRIER:2,MARS:3,AVRIL:4,MAI:5,JUIN:6,JUILLET:7,AOUT:8,SEPTEMBRE:9,OCTOBRE:10,NOVEMBRE:11,DECEMBRE:12};
+const VX_VIDES = new Set("DE DU DES LE LA LES UN UNE POUR PAR AU AUX ET EN SUR DANS AVEC MON MA MES CE CETTE FRANC CFA FCFA DEPENSE AJOUTE AJOUTER ENREGISTRE ENREGISTRER AI PAYE PAYER PAIEMENT ACHETE ACHAT ACHETER DEPENSER MIS DONNE MONTANT RUBRIQUE FACTURE JOUR SEMAINE MOI JE IL EST FAIT NOTE".split(" "));
+// Mots courants -> mots présents dans les libellés (sans effet si aucun libellé ne les contient)
+const VX_SYN = {ESSENCE:["CARBURANT"],GASOIL:["CARBURANT"],GAZOLE:["CARBURANT"],PLEIN:["CARBURANT"],STATION:["CARBURANT"],SBEE:["ELECTRICITE"],LUMIERE:["ELECTRICITE"],COURANT:["ELECTRICITE"],
+  MEDICAMENT:["MEDICAUX","SANTE"],PHARMACIE:["MEDICAUX","SANTE"],HOPITAL:["MEDICAUX","SANTE"],CLINIQUE:["MEDICAUX","SANTE"],MEDECIN:["MEDICAUX","SANTE"],DOCTEUR:["MEDICAUX","SANTE"],CONSULTATION:["MEDICAUX","SANTE"],
+  REPARER:["REPARATION"],GARAGE:["REPARATION"],MECANICIEN:["REPARATION"],PNEU:["REPARATION"],TELEPHONE:["CREDIT"],RECHARGE:["CREDIT"],WIFI:["INTERNET"],CONNEXION:["INTERNET"],DATA:["INTERNET"],
+  POUBELLE:["ORDURE"],VETEMENT:["HABILLEMENT"],HABIT:["HABILLEMENT"],CHAUSSURE:["HABILLEMENT"],COUTURIER:["COUTURE"],BLANCHISSERIE:["PRESSING"],COURSE:["RAVITAILLEMENT","MARCHE"],PROVISION:["RAVITAILLEMENT"],NOURRITURE:["RAVITAILLEMENT","CUISINE"],
+  EGLISE:["OFFRANDE","DIME"],QUETE:["OFFRANDE"],COUCHES:["COUCHE"],TELEVISION:["CANAL"],TELE:["CANAL"],LOGICIEL:["LOGICIEL"],JARDINIER:["JARDINAGE"],MENAGE:["NETTOYAGE"],ELECTRICIEN:["TRAVAUX"]};
+const vxNorm = s => norm(s).replace(/Œ/g, "OE").replace(/['’]/g, " ");
+const vxSing = t => t.length > 3 ? t.replace(/[SX]$/, "") : t;
+const vxMots = s => vxNorm(s).replace(/\bAG(ENT)?\b/g, "ARGENT").replace(/\bPCHE\b/g, "POCHE").split(/[^A-Z]+/).filter(t => t.length > 2).map(vxSing).filter(t => !VX_VIDES.has(t));
+
+// Montants de la phrase : chiffres (« 5 000 ») et mots (« deux mille cinq cents »), avec leur position.
+function vxNombres(t) {
+  const re = /\d+|[A-Z]+/g, out = []; let c = null, m;
+  const fin = () => { if (c && !c.article) out.push({ v: c.total + c.cur, i: c.i, f: c.f }); c = null; };
+  while ((m = re.exec(t))) {
+    const w = m[0], chiffre = /^\d/.test(w), mult = NB_MULT[w], val = chiffre ? Number(w) : NB_MOTS[w];
+    if (c && !/^[\s-]*$/.test(t.slice(c.pos, m.index))) fin();
+    if (mult) {
+      if (!c) c = { total: 0, cur: 0, i: m.index };
+      if (mult === 100) c.cur = c.cur - c.cur % 100 + (c.cur % 100 || 1) * 100;
+      else { c.total += (c.cur || 1) * mult; c.cur = 0; }
+      c.der = mult; c.article = false;
+    } else if (val !== undefined) {
+      // « vingt » + « cinq », « quatre » + « vingt », « mille » + 200 se combinent ; sinon c'est un autre nombre
+      const q80 = c && !chiffre && val === 20 && c.der === 4, dix = c && !chiffre && c.der >= 20 && c.der < 100 && c.der % 10 === 0 && val < 20 || c && !chiffre && c.der === 10 && val >= 7 && val <= 9;
+      if (c && !(c.der >= 100 && NB_APRES(c.der, val)) && !q80 && !dix) fin();
+      if (!c) c = { total: 0, cur: 0, i: m.index, article: w === "UN" || w === "UNE" }; else c.article = false;
+      if (q80) { c.cur += 76; c.der = 80; } else { c.cur += val; c.der = chiffre ? 1 : val; }
+    } else if (w === "ET" && c && /^ET[\s-]+(UN|UNE|ONZE)\b/.test(t.slice(m.index))) { /* vingt et un */ }
+    else { fin(); continue; }
+    if (c) { c.f = m.index + w.length; c.pos = c.f; }
+  }
+  fin();
+  return out.filter(n => n.v > 0);
+}
+const NB_APRES = (mult, v) => v < mult;
+
+function vxDate(t) {
+  const auj = today(), ok = (y, m, j) => { const s = y + "-" + pad(m) + "-" + pad(j), d = new Date(s + "T12:00:00"); return !isNaN(d) && d.getDate() === j ? s : ""; };
+  const [Y, Mo] = auj.split("-").map(Number); let m;
+  const hors = m => t.slice(0, m.index) + " ; " + t.slice(m.index + m[0].length);
+  if ((m = /\bAVANT[\s-]?HIER\b/.exec(t))) return { d: addDays(auj, -2), t: hors(m) };
+  if ((m = /\bHIER\b/.exec(t))) return { d: addDays(auj, -1), t: hors(m) };
+  if ((m = /\bAUJOURD ?HUI\b/.exec(t))) return { d: auj, t: hors(m) };
+  const J = "(\\d{1,2}|1ER|PREMIER|" + Object.keys(NB_MOTS).filter(x => !/^(ZERO|UNE?|VINGTS)$/.test(x)).join("|") + ")(?:[\\s-](?:ET[\\s-])?(UN|DEUX|TROIS|QUATRE|CINQ|SIX|SEPT|HUIT|NEUF))?";
+  const jour = (a, b) => (/^\d+$/.test(a) ? Number(a) : /^(1ER|PREMIER)$/.test(a) ? 1 : NB_MOTS[a]) + (b ? NB_MOTS[b] : 0);
+  if ((m = new RegExp("\\b(?:LE |DU |" + JOURS.join(" |") + " )*" + J + " (" + Object.keys(VX_MOIS).join("|") + ")\\b(?: (20\\d\\d)\\b(?! ?(?:F|FRANCS?|FCFA|CFA)\\b))?").exec(t))) {
+    const mo = VX_MOIS[m[3]], j = jour(m[1], m[2]); let s = ok(m[4] ? Number(m[4]) : Y, mo, j);
+    if (s && !m[4] && s > addDays(auj, 31)) s = ok(Y - 1, mo, j);
+    if (s) return { d: s, t: hors(m) };
+  }
+  if ((m = new RegExp("\\bLE (?:(?:" + JOURS.join("|") + ") )?" + J + "\\b(?! ?(?:\\d|F\\b|FRANC|FCFA|CFA|CENTS?\\b|MIL|" + Object.keys(NB_MOTS).join("\\b|") + "\\b))").exec(t))) {
+    const j = jour(m[1], m[2]); let s = ok(Y, Mo, j);
+    if (!s || s > auj) s = Mo === 1 ? ok(Y - 1, 12, j) : ok(Y, Mo - 1, j);
+    if (s) return { d: s, t: hors(m) };
+  }
+  if ((m = new RegExp("\\b(?:LE )?(" + JOURS.join("|") + ")(?: DERNIER| PASSE)?\\b").exec(t))) {
+    const n = (new Date(auj + "T12:00:00").getDay() - JOURS.indexOf(m[1]) + 7) % 7 || (/DERNIER|PASSE/.test(m[0]) ? 7 : 0);
+    return { d: addDays(auj, -n), t: hors(m) };
+  }
+  return { d: "", t };
+}
+function vxDist(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+  return p[b.length];
+}
+// Classe les rubriques du mois selon les mots communs (un mot rare pèse plus qu'un mot fréquent).
+function vxRubriques(t, rs) {
+  const L = rs.map(r => ({ r, s: new Set(vxMots(r.libelle)) })), freq = {};
+  for (const l of L) for (const w of l.s) freq[w] = (freq[w] || 0) + 1;
+  const poids = w => Math.log(1 + rs.length / freq[w]);
+  const proche = (a, w) => a === w ? 1 : a.length >= 5 && w.length >= 5 && vxDist(a, w) <= (Math.min(a.length, w.length) >= 8 ? 2 : 1) ? .8 : 0;
+  // « courant » = électricité sauf pour le prêt courant ; « réparation de la voiture » = réparation
+  if (!/\b(PRET|BANQUE|COMPTE)\b/.test(t) && Object.keys(freq).includes("ELECTRICITE")) t = t.replace(/\bCOURANT\b/g, "ELECTRICITE");
+  if (/\b(REPAR\w*|VIDANGE|GARAGE)\b/.test(t)) t = t.replace(/\b(VOITURE|AUTO)\b/g, "");
+  const dits = [...new Set(vxMots(t))];
+  return L.map((l, i) => {
+    let p = 0; const pris = new Set();
+    for (const a of dits) {
+      let best = 0, bw = "";
+      for (const w of l.s) for (const [x, k] of [[a, 1], ...(VX_SYN[a] || []).map(y => [vxSing(y), .9])]) { const v = proche(x, w) * k * poids(w); if (v > best) { best = v; bw = w; } }
+      if (bw && !pris.has(bw)) { pris.add(bw); p += best; }
+    }
+    return { r: l.r, p, i };
+  }).filter(x => x.p > 0).sort((a, b) => b.p - a.p || a.i - b.i);
+}
+function vxAnalyser(phrase, rs) {
+  let txt = String(phrase || "").trim(), note = "";
+  const n = /^(.+?)[\s,;:]+(?:avec (?:la |une )?|en )?note\s*:?\s+(.+)$/i.exec(txt); if (n) { txt = n[1]; note = n[2]; }
+  let t = " " + vxNorm(txt).replace(/\s+/g, " ") + " ", rub = null;
+  // Code dicté : « P20 », « P 20 », « code 20 », « rubrique 20 »
+  const c = /\b(?:P|CODE|RUBRIQUE)(?: P)? ?(\d{1,2})\b/.exec(t);
+  if (c) { rub = rs.find(r => parseInt(String(r.code).replace(/\D/g, ""), 10) === Number(c[1])) || null; if (rub) t = t.slice(0, c.index) + " ; " + t.slice(c.index + c[0].length); }
+  t = t.replace(/\b\d{1,3}(?:[ .,]\d{3})+\b/g, x => x.replace(/\D/g, ""));
+  const d = vxDate(t); t = d.t;
+  const nb = vxNombres(t), devise = nb.filter(x => /^ ?(F|FRANCS?|FCFA|CFA)\b/.test(t.slice(x.f)));
+  const montant = (devise.length ? devise[devise.length - 1].v : Math.max(0, ...nb.map(x => x.v)));
+  const cl = rub ? [{ r: rub, p: 99 }] : vxRubriques(t, rs);
+  const choix = cl.filter(x => x.p >= cl[0].p * .75).slice(0, 4).map(x => x.r);
+  return { montant, date: d.d, note, rub: cl[0]?.r || null, choix };
+}
+
+const Voix = {
+  rec: null, texte: "", final: "",
+  msg(html) { const e = $("#vx_msg"); if (e) e.innerHTML = html; },
+  bouton() { const b = $("#vx_b"); if (b) { b.classList.toggle("ecoute", !!this.rec); b.querySelector("span").textContent = this.rec ? "J'écoute… (toucher pour arrêter)" : "Dicter une dépense"; } },
+  montrerTexte(t) { const z = $("#vx_z"); if (!z) return; z.classList.remove("hidden"); if (t !== undefined) $("#vx_t").value = t; },
+  basculer() { if (this.rec) this.rec.stop(); else this.demarrer(); },
+  annuler() { const r = this.rec; this.rec = null; if (r) try { r.abort(); } catch (e) {} this.bouton(); },
+  demarrer() {
+    if (!navigator.onLine) { this.echec("La dictée a besoin d'Internet. Vous pouvez taper la phrase ci-dessous."); return; }
+    const r = new Reco(); let texte = "", alts = [], err = "";
+    r.lang = "fr-FR"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 3;
+    r.onresult = e => { if (this.rec !== r) return;
+      texte = "";
+      for (const x of e.results) { const s = x[0].transcript.trim(); texte = s.startsWith(texte) ? s : (texte + " " + s).trim(); }
+      alts = e.results.length === 1 ? [...e.results[0]].map(a => a.transcript.trim()) : [texte];
+      this.msg(`<span class="muted">« ${esc(texte)} »</span>`); };
+    r.onerror = e => { err = e.error; };
+    r.onend = () => { if (this.rec !== r) return; this.rec = null; this.bouton();
+      if (texte) { this.appliquer(this.meilleure(alts)); return; }
+      if (err === "aborted") { this.msg(""); return; }
+      this.echec(({ "not-allowed": "Micro refusé. Autorisez le micro pour ce site dans les réglages du navigateur (cadenas à gauche de l'adresse), puis réessayez.",
+        "service-not-allowed": "La dictée n'est pas disponible dans ce navigateur. Ouvrez l'application avec Chrome ou Edge.",
+        "audio-capture": "Aucun micro détecté.", network: "Service de dictée injoignable. Vérifiez la connexion Internet.",
+        "language-not-supported": "Le français n'est pas disponible pour la dictée dans ce navigateur." })[err] || "Je n'ai rien entendu. Réessayez, ou tapez la phrase ci-dessous."); };
+    this.rec = r; this.msg(`<span class="muted">Exemple : « 5 000 francs de carburant hier »</span>`); this.bouton();
+    try { r.start(); } catch (e) { this.rec = null; this.bouton(); this.echec("La dictée n'a pas pu démarrer."); }
+  },
+  echec(m) { this.montrerTexte(); this.msg(`<span class="wrn">${esc(m)}</span>`); },
+  meilleure(alts) { const rs = moisRubs(CFG.mois); let b = alts[0], s = -1;
+    for (const a of alts) { const x = vxAnalyser(a, rs), n = (x.montant ? 1 : 0) + (x.rub ? 1 : 0); if (n > s) { s = n; b = a; } } return b; },
+  appliquer(phrase) {
+    if (!$("#dp_r")) return;
+    const x = vxAnalyser(phrase, moisRubs(CFG.mois)), m = M(), lib = r => esc(r.code + " · " + r.libelle.split("\n")[0]);
+    this.montrerTexte(phrase);
+    $("#dp_r").value = x.rub ? x.rub.id : ""; $("#dp_m").value = x.montant || ""; if (x.date) $("#dp_d").value = x.date; if (x.note) $("#dp_n").value = x.note;
+    $("#dp_r").onchange();
+    const L = [];
+    L.push(x.rub ? `Rubrique : <b>${lib(x.rub)}</b>` : `<span class="wrn">Rubrique non reconnue : choisissez-la dans la liste.</span>`);
+    L.push(x.montant ? `Montant : <b>${fmt(x.montant)}</b>` : `<span class="wrn">Montant non reconnu : saisissez-le.</span>`);
+    const d = $("#dp_d").value; L.push(`Date : <b>${fmtDate(d)}</b>` + (d < m.debut || d > m.fin ? ` <span class="wrn">(hors de la période de ${moisTitre(CFG.mois)})</span>` : ""));
+    let h = L.join("<br>");
+    if (x.choix.length > 1) h += `<div style="margin-top:6px" class="wrn">Plusieurs rubriques possibles, touchez la bonne :</div><div class="btns" style="margin-top:4px">${x.choix.map(r => `<button class="btn small" data-r="${esc(r.id)}">${lib(r)}</button>`).join("")}</div>`;
+    if (x.rub && x.montant) h += `<div class="muted" style="margin-top:6px">Vérifiez, puis touchez « Valider la dépense ».</div>`;
+    this.msg(h);
+    $("#vx_msg").querySelectorAll("button").forEach(b => b.onclick = () => { $("#dp_r").value = b.dataset.r; $("#dp_r").onchange(); this.msg(`Rubrique : <b>${esc($("#dp_r").selectedOptions[0].textContent)}</b>`); });
+  }
+};
+const VX_HTML = `<div style="margin-bottom:6px">
+    ${Reco ? `<button class="btn" id="vx_b" style="width:100%;padding:12px">🎤 <span>Dicter une dépense</span></button>` : ""}
+    <div id="vx_z" class="${Reco ? "hidden" : ""}"><label class="f" for="vx_t">Phrase dictée ou tapée (modifiable)</label>
+      <div style="display:flex;gap:8px"><input id="vx_t" placeholder="ex. 5000 francs de carburant hier" enterkeyhint="done"><button class="btn" id="vx_ok">Remplir</button></div></div>
+    <div id="vx_msg" class="small" style="margin-top:6px" aria-live="polite"></div></div>`;
+function vxBrancher() {
+  if ($("#vx_b")) $("#vx_b").onclick = () => Voix.basculer();
+  const f = () => { const t = $("#vx_t").value.trim(); if (t) Voix.appliquer(t); };
+  $("#vx_ok").onclick = f; $("#vx_t").onkeydown = e => { if (e.key === "Enter") f(); };
+}
+// Réaffichage après synchro sans perdre une dépense en cours de saisie ou de dictée
+function renderSansPerte() {
+  const ids = ["dp_r", "dp_m", "dp_d", "dp_n", "vx_t"];
+  if (CFG.vue !== "depense" || !$("#dp_m") || !(Voix.rec || $("#dp_m").value || $("#vx_t").value)) { render(); return; }
+  const mois = CFG.mois, v = ids.map(i => $("#" + i).value), msg = $("#vx_msg"), z = $("#vx_z").className;
+  render(); if (CFG.mois !== mois || !$("#dp_m")) return;
+  ids.forEach((i, n) => { $("#" + i).value = v[n]; }); $("#vx_z").className = z; $("#vx_msg").replaceWith(msg); $("#dp_r").onchange(); Voix.bouton();
+}
+
 function depLigne(d) {
   const r = D.rubriques[d.rub];
   return `<div class="dep"><div><div>${esc(r ? r.code + " · " + r.libelle.split("\n")[0] : "?")}</div><div class="small muted">${fmtDate(d.date)}${d.note ? " · " + esc(d.note) : ""}</div></div>
@@ -673,9 +853,10 @@ function renderReglages() {
     <div class="btns"><button class="btn" onclick="dlgChangerPwd()">Changer le mot de passe</button>
     <button class="btn" onclick="dlgNouveauCode()">Nouveau code de secours</button>
     <button class="btn" onclick="Lock.verrouiller()">Verrouiller maintenant</button></div></div>
+  <div class="card"><h2>Dictée</h2><p class="small muted">Onglet Dépense › « Dicter une dépense ». Le son est transcrit par le service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) et demande Internet. Rien n'est enregistré avant votre validation.</p></div>
   <div class="card"><h2>Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
     <div class="btns"><button class="btn bad" onclick="toutEffacer()">Effacer les données de cet appareil</button></div></div>
-  <p class="small muted" style="text-align:center">Budget Perso · v1.1</p>`;
+  <p class="small muted" style="text-align:center">Budget Perso · v1.2</p>`;
 }
 async function lierFichier(open) {
   try {
@@ -816,7 +997,7 @@ const Lock = {
   async definir(pwd) { const c = this.nouveauCode(); this.set({ pwd: await this.empreinte(pwd), code: await this.empreinte(c) }); return c; },
   verrouiller() {
     if (this.locked) return;
-    this.locked = true; const d = $("#dlg"); this.dlgOuvert = d.open; if (d.open) d.close();
+    Voix.annuler(); this.locked = true; const d = $("#dlg"); this.dlgOuvert = d.open; if (d.open) d.close();
     document.body.classList.add("locked"); ecranSaisie();
   },
   ouvrir() {
@@ -928,7 +1109,7 @@ setInterval(() => Lock.controler(), 10000);
 
 /* ==================== Démarrage ==================== */
 $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setVue(b.dataset.v); });
-$("#moisSel").addEventListener("change", e => { CFG.mois = e.target.value; saveCfg(); render(); });
+$("#moisSel").addEventListener("change", e => { Voix.annuler(); CFG.mois = e.target.value; saveCfg(); render(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; Lock.controler(); if (!Lock.locked) Sync.run(); });
 (async function init() {
   try { await odHandleRedirect(); } catch (e) { toast("Connexion OneDrive : " + e.message, 5000); }
