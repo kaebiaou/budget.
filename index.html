@@ -635,6 +635,7 @@ const Voix = {
   basculer() { if (this.rec) this.rec.stop(); else this.demarrer(); },
   annuler() { const r = this.rec; this.rec = null; if (r) try { r.abort(); } catch (e) {} this.bouton(); },
   demarrer() {
+    if (!Reco) { this.echec("Ce navigateur ne permet pas la dictée. Ouvrez l'application avec Chrome ou Edge, ou tapez la phrase ci-dessous (le micro du clavier fonctionne aussi)."); return; }
     if (!navigator.onLine) { this.echec("La dictée a besoin d'Internet. Vous pouvez taper la phrase ci-dessous."); return; }
     const r = new Reco(); let texte = "", alts = [], err = "";
     r.lang = "fr-FR"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 3;
@@ -675,8 +676,8 @@ const Voix = {
   }
 };
 const VX_HTML = `<div style="margin-bottom:6px">
-    ${Reco ? `<button class="btn" id="vx_b" style="width:100%;padding:12px">🎤 <span>Dicter une dépense</span></button>` : ""}
-    <div id="vx_z" class="${Reco ? "hidden" : ""}"><label class="f" for="vx_t">Phrase dictée ou tapée (modifiable)</label>
+    <button class="btn" id="vx_b" style="width:100%;padding:12px">🎤 <span>Dicter une dépense</span></button>
+    <div id="vx_z" class="hidden"><label class="f" for="vx_t">Phrase dictée ou tapée (modifiable)</label>
       <div style="display:flex;gap:8px"><input id="vx_t" placeholder="ex. 5000 francs de carburant hier" enterkeyhint="done"><button class="btn" id="vx_ok">Remplir</button></div></div>
     <div id="vx_msg" class="small" style="margin-top:6px" aria-live="polite"></div></div>`;
 function vxBrancher() {
@@ -856,7 +857,7 @@ function renderReglages() {
   <div class="card"><h2>Dictée</h2><p class="small muted">Onglet Dépense › « Dicter une dépense ». Le son est transcrit par le service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) et demande Internet. Rien n'est enregistré avant votre validation.</p></div>
   <div class="card"><h2>Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
     <div class="btns"><button class="btn bad" onclick="toutEffacer()">Effacer les données de cet appareil</button></div></div>
-  <p class="small muted" style="text-align:center">Budget Perso · v1.2</p>`;
+  <p class="small muted" style="text-align:center">Budget Perso · v1.3</p>`;
 }
 async function lierFichier(open) {
   try {
