@@ -328,7 +328,7 @@ function render() {
   renderHeader();
   ({ budget: renderBudget, depense: renderDepense, soldes: renderSoldes, rapports: renderRapports, reglages: renderReglages }[CFG.vue] || renderBudget)();
 }
-function setVue(v) { Voix.annuler(); CFG.vue = v; saveCfg(); render(); window.scrollTo(0, 0); }
+function setVue(v) { Voix.annuler(); Facture.annuler(); CFG.vue = v; saveCfg(); render(); window.scrollTo(0, 0); }
 
 /* ---------- Budget (allocations) ---------- */
 function renderBudget() {
@@ -487,6 +487,7 @@ function renderDepense() {
   const last = CFG.lastRub && rs.find(r => r.id === CFG.lastRub) ? CFG.lastRub : rs[0]?.id;
   const def = (m.debut <= today() && today() <= m.fin) ? today() : (m.debut || today());
   let html = `<div class="card"><h2>Valider une dépense</h2>
+    ${FC_HTML}
     ${VX_HTML}
     <label class="f">Rubrique</label>
     <select id="dp_r">${rs.map(r => { const rest = alloue(k, r.id) - (dp[r.id] || 0); return `<option value="${r.id}" ${r.id === last ? "selected" : ""}>${esc(r.code)} · ${esc(r.libelle.split("\n")[0])} (reste ${fmtN(rest)})</option>`; }).join("")}</select>
@@ -504,7 +505,7 @@ function renderDepense() {
   const info = () => { const rid = $("#dp_r").value; if (!rid) { $("#dp_info").textContent = ""; return; } const a = alloue(k, rid), s = dp[rid] || 0, v = parseAmt($("#dp_m").value), rest = a - s;
     $("#dp_info").innerHTML = `Plafond ${fmt(a)} · déjà dépensé ${fmt(s)} · reste <b class="${rest < 0 ? "neg" : "pos"}">${fmt(rest)}</b>` +
       (v ? ` · après validation <b class="${rest - v < 0 ? "neg" : "pos"}">${fmt(rest - v)}</b>` : ""); };
-  $("#dp_r").onchange = info; $("#dp_m").oninput = info; info(); vxBrancher();
+  $("#dp_r").onchange = info; $("#dp_m").oninput = info; info(); vxBrancher(); fcBrancher();
   $("#dp_ok").onclick = () => {
     const rid = $("#dp_r").value, v = parseAmt($("#dp_m").value);
     if (!rid) { toast("Choisissez une rubrique"); return; }
@@ -512,7 +513,7 @@ function renderDepense() {
     const rest = alloue(k, rid) - (dp[rid] || 0);
     if (v > rest && !confirm(`Cette dépense dépasse le plafond de ${fmt(v - Math.max(rest, 0))}. Valider quand même ?`)) return;
     const id = uid(); D.depenses[id] = { id, mois: k, rub: rid, date: $("#dp_d").value || today(), montant: v, note: $("#dp_n").value.trim(), u: now() };
-    CFG.lastRub = rid; saveCfg(); save(); toast("Dépense validée : " + fmt(v)); renderDepense();
+    CFG.lastRub = rid; saveCfg(); save(); Facture.annuler(); toast("Dépense validée : " + fmt(v)); renderDepense();
   };
 }
 /* ---------- Dépense dictée ---------- */
@@ -685,13 +686,243 @@ function vxBrancher() {
   const f = () => { const t = $("#vx_t").value.trim(); if (t) Voix.appliquer(t); };
   $("#vx_ok").onclick = f; $("#vx_t").onkeydown = e => { if (e.key === "Enter") f(); };
 }
+/* ---------- Dépense par photo de facture ---------- */
+// La photo est lue sur l'appareil (Tesseract.js) : elle n'est ni envoyée ni conservée. Elle remplit le formulaire ;
+// rien n'est enregistré sans « Valider la dépense ». Le moteur de lecture est téléchargé à la première utilisation.
+const FC_LIB = { src: "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js", sri: "sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM" };
+// Mots lus sur la facture -> mots des libellés de rubriques (sans effet si aucun libellé ne les contient)
+const FC_REGLES = [
+  [/\b(STATION SERVICE|ESSENCE|GASOIL|GAZOLE|DIESEL|CARBURANT|SANS PLOMB|POMPE|TOTAL ?ENERGIES|SONACOP|ORYX|JNP|PUMA ENERGY)\b/g, /CARBURANT|ESSENCE/],
+  [/\b(SBEE|KWH|ELECTRICITE|COMPTEUR|RECHARGE GAZ|BOUTEILLE GAZ|GAZ BUTANE)\b/g, /ELECTRICITE|\bGAZ\b/],
+  [/\b(PHARMACIE|CLINIQUE|HOPITAL|CONSULTATION|LABORATOIRE|ORDONNANCE|MEDICAMENTS?|COMPRIMES?|SIROP|PARACETAMOL|CABINET MEDICAL|POLYCLINIQUE)\b/g, /MEDICA|SOINS/, /SANTE/],
+  [/\b(CANAL ?\+|CANALSAT|DECODEUR|REABONNEMENT)/g, /\bCANAL\b/],
+  [/\b(PRESSING|BLANCHISSERIE|REPASSAGE)\b/g, /PRESSING/],
+  [/\b(LAVAGE (AUTO|VOITURE|VEHICULE)|AUTO LAVAGE)\b/g, /LAVAGE (AUTO|VOITURE)/],
+  [/\b(VIDANGE|GARAGE|PNEUS?|FILTRE A HUILE|HUILE MOTEUR|PLAQUETTES?|PIECES AUTO|MECANIQUE)\b/g, /REPARATION|VIDANGE/],
+  [/\b(FORFAIT INTERNET|INTERNET|FIBRE|WIFI)\b/g, /INTERNET/],
+  [/\b(CREDIT DE COMMUNICATION|RECHARGE (MTN|MOOV|CELTIIS)|AIRTIME)\b/g, /CREDIT (MTN|MOOV|TELEPHONE)/],
+  [/\b(SGDS|ORDURES?)\b/g, /ORDURE/],
+  [/\b(TISSUS?|BAZIN|COUTURE|CHEMISES?|PANTALONS?|CHAUSSURES?|PRET A PORTER)\b/g, /HABILLEMENT|VETEMENT/],
+  [/\b(SUPER ?MARCHE|SUPERETTE|HYPERMARCHE|MINI ?MARKET|SUPERMARKET|ALIMENTATION GENERALE|EREVAN|RIZ|LAIT|SUCRE|SPAGHETTI|TOMATES?|SARDINES?|YAOURTS?|BEURRE|HUILE VEGETALE|SAVON)\b/g, /RAVITAIL|ALIMENTATION|COURSES|PROVISION/, /MARCHE/],
+  [/\b(CIMENT|PLOMBERIE|QUINCAILLERIE|AMPOULES?|CABLES?|DISJONCTEUR)\b/g, /TRAVAUX/],
+  [/\b(LICENCE|LOGICIEL|ABONNEMENT ANNUEL|HEBERGEMENT WEB|ORDINATEUR|CLAVIER|SOURIS)\b/g, /LOGICIEL|EN LIGNE/],
+  [/\b(CANTINE|SCOLARITE)\b/g, /CANTINE|SCOLARITE|ECOLE/]
+];
+const fcLignes = txt => String(txt || "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+// Montants d'une ligne : « 12 500 », « 12.500 F », « 12 500,00 » ; O/o et l/I lus à la place de 0 et 1 sont corrigés.
+function fcMontants(ligne) {
+  let t = " " + vxNorm(ligne) + " ";
+  t = t.replace(/\b(?=[\dOIL]*\d)[\dOIL]{2,}\b/g, x => x.replace(/O/g, "0").replace(/[IL]/g, "1"));
+  t = t.replace(/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}(?!\d)/g, x => /^\d{1,3}\.\d{3}\.\d{3}$/.test(x) ? x : " ; ").replace(/\b\d{1,2} ?[:H] ?\d{2}(?::\d{2})?\b/g, " ; ").replace(/\d+(?:[.,]\d+)? ?%/g, " ; ");
+  const out = [], re = /(?<![\d.,])(\d{1,3}(?:([ .,'])\d{3})(?:\2\d{3})*|\d+)(?:[.,](\d{1,2}))?(?![\d])( ?(?:F ?CFA|FCFA|CFA|XOF|FRS?|FRANCS?|F)\b)?/g; let m;
+  while ((m = re.exec(t))) {
+    const brut = m[1].replace(/\D/g, "");
+    if (brut.length > 8 || /^0\d/.test(brut)) continue; // téléphone, IFU, référence
+    out.push({ v: Number(brut), dev: !!m[4], groupe: !!m[2] });
+  }
+  return out;
+}
+const FC_TOT = [ // du plus sûr au moins sûr
+  [/\b(NET|TOTAL|MONTANT|SOMME|RESTE) ?(A|À) ?(PAYER|REGLER)\b|\bNET ?PAYE\b/, 6],
+  [/\b(TOTAL|MONTANT|NET|PRIX)\b.*\bT ?\.? ?T ?\.? ?C\b|\bTTC\b/, 5],
+  [/\b(TOTAL|MONTANT) (GENERAL|NET|FACTURE|PAYE|DU|REGLE)\b|\bGRAND TOTAL\b/, 4],
+  [/\bTOTAL\b/, 3],
+  [/\b(MONTANT|SOMME|A PAYER)\b/, 2]
+];
+const FC_NON = /\bSOUS ?-? ?TOTAL\b|\bTOTAL ?(H ?\.? ?T|TVA|REMISES?|ARTICLES?|QTE|TAXES?|ENERGIES?)\b|\b(MONTANT|NET|BASE) ?(H ?\.? ?T|TVA|COMMERCIAL)\b|\bHORS TAXES?\b|\bMONTANT (RECU|REMIS|VERSE|DONNE|RENDU)\b/;
+const FC_PAIEMENT = /\b(RENDU|RENDRE|MONNAIE|ESPECES?|RECU DU CLIENT|MONTANT RECU|CASH|AVANCE|ACOMPTE|REMISE|TVA|AIB|TEL|TELEPHONE|IFU|RCCM|BP|COMPTE|NIM|CODE|TICKET|FACTURE N|CLIENT N|REF)\b/;
+function fcTotal(lignes) {
+  // « T0TAL », « TOTAI », « T O T A L » : lecture approximative du mot TOTAL
+  const L = lignes.map(l => vxNorm(l).replace(/\bT ?[O0] ?T ?A ?[LI1|]\b/g, "TOTAL").replace(/\b[TI][O0]TA[LI1]?\b/g, "TOTAL")), cand = [];
+  L.forEach((t, i) => {
+    if (FC_NON.test(t)) return;
+    const r = FC_TOT.find(x => x[0].test(t)); if (!r) return;
+    let ms = fcMontants(lignes[i]), pen = 0;
+    // montant à la ligne suivante (colonnes séparées) si celle-ci ne porte pas d'autre intitulé
+    if (!ms.length && L[i + 1] && !/[A-Z]{4,}/.test(L[i + 1].replace(/\b(FCFA|FRANCS?)\b/g, ""))) { ms = fcMontants(lignes[i + 1]); pen = .5; }
+    const dev = ms.filter(x => x.dev), v = Math.max(0, ...(dev.length ? dev : ms).map(x => x.v));
+    if (v >= 25) cand.push({ v, s: r[1] - pen, i });
+  });
+  cand.sort((a, b) => b.s - a.s || b.v - a.v || b.i - a.i);
+  const autres = {};
+  lignes.forEach((l, i) => { if (FC_PAIEMENT.test(L[i])) return; for (const m of fcMontants(l)) if (m.v >= 100 && (m.dev || m.groupe || m.v % 5 === 0)) autres[m.v] = Math.max(autres[m.v] || 0, m.dev ? 2 : 1); });
+  const lus = Object.keys(autres).map(Number).sort((a, b) => autres[b] - autres[a] || b - a);
+  const montant = cand[0]?.v || lus[0] || 0;
+  return { montant, sur: !!cand[0], autres: [...new Set([...cand.map(c => c.v), ...lus.sort((a, b) => b - a)])].filter(v => v !== montant).slice(0, 4) };
+}
+function fcDate(lignes) {
+  const auj = today(), res = [];
+  const ok = (y, m, j) => { y = Number(y); if (y < 100) y += 2000; const s = y + "-" + pad(Number(m)) + "-" + pad(Number(j)), d = new Date(s + "T12:00:00"); return !isNaN(d) && isoDate(d) === s && s <= auj && s >= addDays(auj, -730) ? s : ""; };
+  lignes.forEach((l, i) => {
+    const t = vxNorm(l).replace(/(\d)[OQ](?=[\d\/.\- ])/g, "$10"); let m, s = "";
+    if ((m = /(?<!\d)(\d{1,2}) ?[\/.\-] ?(\d{1,2}) ?[\/.\-] ?(20\d\d|\d\d)(?!\d)/.exec(t))) s = ok(m[3], m[2], m[1]);
+    if (!s && (m = /(?<!\d)(20\d\d)[\/.\-](\d{1,2})[\/.\-](\d{1,2})(?!\d)/.exec(t))) s = ok(m[1], m[2], m[3]);
+    if (!s && (m = new RegExp("(?<!\\d)(\\d{1,2}|1ER) ?(" + Object.keys(VX_MOIS).join("|") + ") ?(20\\d\\d)").exec(t))) s = ok(m[3], VX_MOIS[m[2]], m[1] === "1ER" ? 1 : m[1]);
+    if (s) res.push({ s, p: (/ECHEANCE|LIMITE|EXPIR|VALID|PEREMPTION|NAISSANCE/.test(t) ? -5 : 0) + (/\bDATE\b|\bLE\b|\d ?[:H] ?\d\d/.test(t) ? 1 : 0), i });
+  });
+  res.sort((a, b) => b.p - a.p || a.i - b.i);
+  return res[0]?.s || "";
+}
+function fcCommerce(lignes) {
+  for (const l of lignes.slice(0, 7)) {
+    const t = vxNorm(l), lettres = (t.match(/[A-Z]/g) || []).length;
+    if (lettres < 4 || lettres < t.replace(/ /g, "").length * .6 || !/[A-Z]{3,}/.test(t) || lettres / t.trim().split(/ +/).length < 2.6) continue;
+    if (/^\W*(FACTURE|TICKET|RECU|DATE|TEL|IFU|RCCM|BP|BIENVENUE|DUPLICATA|ORIGINAL|CLIENT|CAISSE|DOIT|REPUBLIQUE|MERCI|ADRESSE|N ?°)\b/.test(t)) continue;
+    return l.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9)+]+$/g, "").slice(0, 50);
+  }
+  return "";
+}
+// Rubrique : 1) celle déjà choisie pour ce commerce, 2) mots de la facture, 3) mots de l'en-tête présents dans un libellé.
+function fcRubriques(lignes, commerce, rs) {
+  const cle = vxNorm(commerce).replace(/[^A-Z0-9]/g, "");
+  if (cle.length >= 4) {
+    const h = Object.values(D.depenses).filter(d => !d.del && d.note && rs.some(r => r.id === d.rub)).sort((a, b) => b.u - a.u)
+      .find(d => { const n = vxNorm(d.note).replace(/[^A-Z0-9]/g, ""); return n === cle || cle.length >= 7 && vxDist(n, cle) <= 1; });
+    if (h) return { choix: [rs.find(r => r.id === h.rub)], habitude: true };
+  }
+  const t = " " + lignes.map(vxNorm).join(" \n ") + " ", pts = new Map(), plus = (r, p) => pts.set(r, (pts.get(r) || 0) + p);
+  for (const [re, cible, cible2] of FC_REGLES) {
+    const n = Math.min(3, new Set(t.match(re) || []).size); if (!n) continue;
+    for (const r of rs) { const l = vxNorm(r.libelle); if (cible.test(l)) plus(r, 3 * n); else if (cible2 && cible2.test(l)) plus(r, 2.4 * n); }
+  }
+  for (const x of vxRubriques(vxNorm(commerce), rs).slice(0, 4)) plus(x.r, Math.min(3, x.p));
+  const L = [...pts].map(([r, p]) => ({ r, p })).filter(x => x.p >= 1.5).sort((a, b) => b.p - a.p);
+  return { choix: L.filter(x => x.p >= L[0].p * .75).slice(0, 4).map(x => x.r), habitude: false };
+}
+function fcAnalyser(txt, rs) {
+  const l = fcLignes(txt), commerce = fcCommerce(l), t = fcTotal(l), r = fcRubriques(l, commerce, rs);
+  return { ...t, date: fcDate(l), commerce, choix: r.choix, rub: r.choix[0] || null, habitude: r.habitude, vide: l.join("").length < 8 };
+}
+// Photo -> image grise, à la bonne taille, éclairage égalisé (ombres, papier jauni)
+async function fcPreparer(fichier) {
+  let img; try { img = await createImageBitmap(fichier, { imageOrientation: "from-image" }); } catch (e) { throw new Error("image"); }
+  const g = Math.max(img.width, img.height), p = Math.min(img.width, img.height);
+  const k = Math.min(2600 / g, Math.max(1, 1100 / p), 3), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const cv = (a, b) => { const c = document.createElement("canvas"); c.width = a; c.height = b; return c; };
+  const c = cv(w, h), x = c.getContext("2d", { willReadFrequently: true });
+  x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, w, h); img.close();
+  const im = x.getImageData(0, 0, w, h), d = im.data, n = w * h, gris = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) gris[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  // Fond local = 90e centile par bloc, interpolé entre blocs
+  const B = Math.max(24, Math.round(Math.min(w, h) / 24)), bw = Math.ceil(w / B), bh = Math.ceil(h / B), fond = new Float32Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    const H = new Uint32Array(256); let nb = 0;
+    for (let y = by * B; y < Math.min(h, (by + 1) * B); y += 2) for (let q = bx * B; q < Math.min(w, (bx + 1) * B); q += 2) { H[gris[y * w + q]]++; nb++; }
+    let s = 0, v = 255; while (v > 0 && (s += H[v]) < nb * .1) v--; fond[by * bw + bx] = Math.max(40, v);
+  }
+  for (let y = 0; y < h; y++) {
+    const fy = Math.max(0, Math.min(bh - 1, y / B - .5)), y0 = Math.floor(fy), y1 = Math.min(bh - 1, y0 + 1), ty = fy - y0;
+    for (let q = 0; q < w; q++) {
+      const fx = Math.max(0, Math.min(bw - 1, q / B - .5)), x0 = Math.floor(fx), x1 = Math.min(bw - 1, x0 + 1), tx = fx - x0;
+      const f = (fond[y0 * bw + x0] * (1 - tx) + fond[y0 * bw + x1] * tx) * (1 - ty) + (fond[y1 * bw + x0] * (1 - tx) + fond[y1 * bw + x1] * tx) * ty;
+      const v = Math.max(0, Math.min(255, (gris[y * w + q] / f - .35) / .55 * 255)), j = (y * w + q) * 4; d[j] = d[j + 1] = d[j + 2] = v; d[j + 3] = 255;
+    }
+  }
+  x.putImageData(im, 0, 0); return c;
+}
+function fcTourner(c, angle) {
+  const o = document.createElement("canvas"), q = angle % 180 !== 0; o.width = q ? c.height : c.width; o.height = q ? c.width : c.height;
+  const x = o.getContext("2d"); x.translate(o.width / 2, o.height / 2); x.rotate(angle * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
+}
+const Facture = {
+  job: 0, enCours: false, worker: null, url: "",
+  msg(h) { const e = $("#fc_msg"); if (e) e.innerHTML = h; },
+  boutons() { document.querySelectorAll("#fc_z button.fc").forEach(b => { b.disabled = this.enCours; }); },
+  arreterMoteur() { const w = this.worker; this.worker = null; if (w) w.then(x => x.terminate()).catch(() => {}); },
+  annuler() { this.job++; this.enCours = false; if (this.url) { URL.revokeObjectURL(this.url); this.url = ""; } this.msg(""); this.boutons(); },
+  progres(m) {
+    if (!this.enCours) return;
+    this.vu = now();
+    const lit = m.status === "recognizing text", e = $("#fc_p"); if (e) e.textContent = lit ? `Lecture de la facture… ${Math.round(m.progress * 100)} %` : "Préparation du lecteur (téléchargé une seule fois)…";
+  },
+  async moteur() {
+    if (!window.Tesseract) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = FC_LIB.src; s.integrity = FC_LIB.sri; s.crossOrigin = "anonymous"; s.onload = res; s.onerror = () => { s.remove(); rej(new Error("reseau")); }; document.head.appendChild(s); });
+    if (!this.worker) {
+      const p = Tesseract.createWorker("fra", 1, { logger: m => this.progres(m), errorHandler: () => {} });
+      p.catch(() => { if (this.worker === p) this.worker = null; }); this.worker = p;
+    }
+    return this.worker;
+  },
+  // Abandonne si le téléchargement ou la lecture n'avance plus
+  garde(p) { let t; this.vu = now(); return Promise.race([p, new Promise((_, rej) => { t = setInterval(() => { if (now() - this.vu > 90000) rej(new Error("reseau")); }, 1000); })]).finally(() => clearInterval(t)); },
+  async choisir(camera) {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; if (camera) i.capture = "environment";
+    i.onchange = () => { if (i.files[0]) this.lire(i.files[0]); }; this.input = i; i.click();
+  },
+  async lire(f) {
+    if (!$("#fc_msg")) return;
+    Voix.annuler(); this.annuler(); const job = this.job; this.enCours = true; this.url = URL.createObjectURL(f); this.boutons();
+    this.msg(`<div style="display:flex;gap:10px;align-items:center"><img src="${this.url}" alt="Photo de la facture" style="width:64px;height:84px;object-fit:cover;border-radius:8px"><div><span id="fc_p" class="muted">Préparation du lecteur…</span><br><button class="btn small" id="fc_x" style="margin-top:6px">Annuler</button></div></div>`);
+    $("#fc_x").onclick = () => this.annuler();
+    let etape = "image";
+    try {
+      const c = await fcPreparer(f); if (job !== this.job) return;
+      etape = "reseau"; const w = await this.garde(this.moteur()); if (job !== this.job) return;
+      etape = "lecture"; const lu = await this.reconnaitre(w, c, job); if (job !== this.job) return; this.conf = lu.conf;
+      this.enCours = false; this.boutons(); this.appliquer(lu.txt);
+    } catch (e) {
+      if (job !== this.job) return;
+      this.enCours = false; this.boutons(); this.arreterMoteur();
+      this.msg(`<span class="wrn">${({ image: "Cette image ne peut pas être ouverte. Essayez avec une photo JPG ou PNG.",
+        reseau: "Le lecteur de factures n'a pas pu être téléchargé. Vérifiez la connexion Internet, puis réessayez. Ensuite, il fonctionnera aussi hors ligne." })[etape] || "La lecture a échoué. Réessayez avec une autre photo."} Vous pouvez aussi saisir la dépense ci-dessous.</span>`);
+    }
+  },
+  // Lecture en lignes complètes ; si le total manque, autre mise en page ou photo tournée. Garde la meilleure lecture.
+  async reconnaitre(w, c, job) {
+    let best = null; const debut = now(), rs = moisRubs(CFG.mois);
+    const essai = async (mode, angle) => {
+      await this.garde(w.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: "300" })); if (job !== this.job) return true;
+      const r = await this.garde(w.recognize(angle ? fcTourner(c, angle) : c, { rotateAuto: true })); if (job !== this.job) return true;
+      const x = fcAnalyser(r.data.text, rs), conf = r.data.confidence || 0, s = (x.sur ? 4 : 0) + (x.montant ? 1 : 0) + (x.date ? 2 : 0) + conf / 25;
+      if (!best || s > best.s) best = { s, conf, txt: r.data.text, sur: x.sur };
+      return best.sur && best.conf >= 60;
+    };
+    if (await essai("6", 0)) return best;
+    if (best.conf >= 70) { await essai("4", 0); return best; }
+    if (best.conf >= 45 && fcAnalyser(best.txt, rs).montant) return best;
+    for (const a of [90, 270, 180]) if (now() - debut > 25000 || await essai("6", a)) break;
+    return best;
+  },
+  appliquer(txt) {
+    if (!$("#dp_r")) return;
+    const x = fcAnalyser(txt, moisRubs(CFG.mois)), m = M(), lib = r => esc(r.code + " · " + r.libelle.split("\n")[0]), L = [];
+    const photo = `<a href="${this.url}" target="_blank" rel="noopener" title="Agrandir"><img src="${this.url}" alt="Photo de la facture" style="width:84px;height:112px;object-fit:cover;border-radius:8px;display:block"></a>`;
+    const conseil = `<span class="muted">Conseil : facture à plat, bien éclairée, cadrée de près et à l'endroit.</span>`;
+    $("#dp_r").value = x.rub ? x.rub.id : ""; $("#dp_m").value = x.montant || ""; $("#dp_n").value = this.conf >= 65 ? x.commerce : ""; $("#dp_d").value = x.date || $("#dp_d").defaultValue;
+    $("#dp_r").onchange();
+    if (x.vide) L.push(`<span class="wrn">Je n'ai pas réussi à lire cette photo.</span>`, conseil);
+    else {
+      L.push(x.montant ? `Montant : <b>${fmt(x.montant)}</b>${x.sur ? "" : ` <span class="wrn">(ligne « Total » non trouvée, à vérifier)</span>`}` : `<span class="wrn">Montant non lu : saisissez-le.</span>`);
+      const d = $("#dp_d").value; L.push(x.date ? `Date : <b>${fmtDate(d)}</b>` : `<span class="wrn">Date non lue : ${fmtDate(d)} proposée.</span>`);
+      if (d < m.debut || d > m.fin) L.push(`<span class="wrn">Cette date est hors de la période de ${moisTitre(CFG.mois)}.</span>`);
+      L.push(x.rub ? `Rubrique : <b>${lib(x.rub)}</b>${x.habitude ? ` <span class="muted">(comme la dernière fois)</span>` : ""}` : `<span class="wrn">Rubrique non reconnue : choisissez-la dans la liste.</span>`);
+      if (!x.sur) L.push(conseil);
+    }
+    let h = `<div style="display:flex;gap:10px"><div>${photo}</div><div style="min-width:0;overflow-wrap:anywhere">${L.join("<br>")}</div></div>`;
+    const bloc = (titre, b) => `<div style="margin-top:6px" class="muted">${titre}</div><div class="btns" style="margin-top:4px">${b}</div>`;
+    if (x.autres.length) h += bloc("Autres montants lus, touchez pour remplacer :", x.autres.map(v => `<button class="btn small" data-m="${v}">${fmt(v)}</button>`).join(""));
+    if (x.choix.length > 1) h += bloc("Rubriques possibles :", x.choix.map(r => `<button class="btn small" data-r="${esc(r.id)}">${lib(r)}</button>`).join(""));
+    if (!x.vide) h += `<div style="margin-top:6px"><b>Comparez avec la facture</b>, corrigez si besoin, puis touchez « Valider la dépense ».</div>
+      <details style="margin-top:6px"><summary class="muted">Texte lu sur la facture</summary><pre style="white-space:pre-wrap;font-size:11px;margin:4px 0">${esc(txt.trim())}</pre></details>`;
+    this.msg(h);
+    const z = $("#fc_msg"), choisi = b => { b.parentElement.querySelectorAll("button").forEach(y => y.classList.toggle("pri", y === b)); $("#dp_r").onchange(); };
+    z.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { $("#dp_m").value = b.dataset.m; choisi(b); });
+    z.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { $("#dp_r").value = b.dataset.r; choisi(b); });
+  }
+};
+const FC_TACTILE = matchMedia("(pointer:coarse)").matches;
+const FC_HTML = `<div id="fc_z" style="margin-bottom:6px"><div style="display:flex;gap:8px">
+    ${FC_TACTILE ? `<button class="btn fc" id="fc_b" style="flex:1;padding:12px">📷 Photographier une facture</button><button class="btn fc" id="fc_g" style="padding:12px">Galerie</button>`
+      : `<button class="btn fc" id="fc_g" style="flex:1;padding:12px">📷 Choisir la photo d'une facture</button>`}</div>
+    <div id="fc_msg" class="small" style="margin-top:6px" aria-live="polite"></div></div>`;
+function fcBrancher() { if ($("#fc_b")) $("#fc_b").onclick = () => Facture.choisir(true); $("#fc_g").onclick = () => Facture.choisir(false); }
 // Réaffichage après synchro sans perdre une dépense en cours de saisie ou de dictée
 function renderSansPerte() {
   const ids = ["dp_r", "dp_m", "dp_d", "dp_n", "vx_t"];
-  if (CFG.vue !== "depense" || !$("#dp_m") || !(Voix.rec || $("#dp_m").value || $("#vx_t").value)) { render(); return; }
-  const mois = CFG.mois, v = ids.map(i => $("#" + i).value), msg = $("#vx_msg"), z = $("#vx_z").className;
+  if (CFG.vue !== "depense" || !$("#dp_m") || !(Voix.rec || Facture.enCours || Facture.url || $("#dp_m").value || $("#vx_t").value)) { render(); return; }
+  const mois = CFG.mois, v = ids.map(i => $("#" + i).value), msg = $("#vx_msg"), fc = $("#fc_z"), z = $("#vx_z").className;
   render(); if (CFG.mois !== mois || !$("#dp_m")) return;
-  ids.forEach((i, n) => { $("#" + i).value = v[n]; }); $("#vx_z").className = z; $("#vx_msg").replaceWith(msg); $("#dp_r").onchange(); Voix.bouton();
+  ids.forEach((i, n) => { $("#" + i).value = v[n]; }); $("#vx_z").className = z; $("#vx_msg").replaceWith(msg); $("#fc_z").replaceWith(fc); $("#dp_r").onchange(); Voix.bouton();
 }
 
 function depLigne(d) {
@@ -855,9 +1086,10 @@ function renderReglages() {
     <button class="btn" onclick="dlgNouveauCode()">Nouveau code de secours</button>
     <button class="btn" onclick="Lock.verrouiller()">Verrouiller maintenant</button></div></div>
   <div class="card"><h2>Dictée</h2><p class="small muted">Onglet Dépense › « Dicter une dépense ». Le son est transcrit par le service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) et demande Internet. Rien n'est enregistré avant votre validation.</p></div>
+  <div class="card"><h2>Photo de facture</h2><p class="small muted">Onglet Dépense › « Photographier une facture ». La photo est lue sur cet appareil : elle n'est ni envoyée ni conservée. Le lecteur (environ 5 Mo) est téléchargé à la première utilisation, puis fonctionne hors ligne. Rien n'est enregistré avant votre validation.</p></div>
   <div class="card"><h2>Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
     <div class="btns"><button class="btn bad" onclick="toutEffacer()">Effacer les données de cet appareil</button></div></div>
-  <p class="small muted" style="text-align:center">Budget Perso · v1.3</p>`;
+  <p class="small muted" style="text-align:center">Budget Perso · v1.4</p>`;
 }
 async function lierFichier(open) {
   try {
@@ -998,7 +1230,7 @@ const Lock = {
   async definir(pwd) { const c = this.nouveauCode(); this.set({ pwd: await this.empreinte(pwd), code: await this.empreinte(c) }); return c; },
   verrouiller() {
     if (this.locked) return;
-    Voix.annuler(); this.locked = true; const d = $("#dlg"); this.dlgOuvert = d.open; if (d.open) d.close();
+    Voix.annuler(); Facture.annuler(); this.locked = true; const d = $("#dlg"); this.dlgOuvert = d.open; if (d.open) d.close();
     document.body.classList.add("locked"); ecranSaisie();
   },
   ouvrir() {
@@ -1110,7 +1342,7 @@ setInterval(() => Lock.controler(), 10000);
 
 /* ==================== Démarrage ==================== */
 $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setVue(b.dataset.v); });
-$("#moisSel").addEventListener("change", e => { Voix.annuler(); CFG.mois = e.target.value; saveCfg(); render(); });
+$("#moisSel").addEventListener("change", e => { Voix.annuler(); Facture.annuler(); CFG.mois = e.target.value; saveCfg(); render(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; Lock.controler(); if (!Lock.locked) Sync.run(); });
 (async function init() {
   try { await odHandleRedirect(); } catch (e) { toast("Connexion OneDrive : " + e.message, 5000); }
