@@ -4,57 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Budget Perso</title>
-<meta name="theme-color" content="#1f5f8b">
+<meta name="theme-color" content="#1f5f8b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16202a" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
+html{color-scheme:light dark}
 :root{
   --bg:#f3f5f8; --card:#ffffff; --ink:#18212b; --muted:#5f6b78; --line:#dde3ea;
   --brand:#1f5f8b; --brand-ink:#ffffff; --ok:#1d7a46; --warn:#b26b00; --bad:#b3261e;
-  --alloc:#1f5f8b; --spent:#e07b39; --rev:#6a8f3a; --soft:#e8eef5;
+  --alloc:#1f5f8b; --spent:#e07b39; --rev:#6a8f3a; --soft:#e8eef5; --head:#1f5f8b; --tint:0%; --ombre:0 1px 2px rgba(20,40,60,.05),0 4px 14px rgba(20,40,60,.05);
 }
 @media (prefers-color-scheme: dark){
   :root{ --bg:#12161b; --card:#1b2129; --ink:#e7ecf1; --muted:#9aa6b3; --line:#2c3540;
     --brand:#4f9bd1; --brand-ink:#0d1216; --ok:#4cc27e; --warn:#e0a53a; --bad:#ef6b62;
-    --alloc:#4f9bd1; --spent:#f0925a; --rev:#9cc260; --soft:#232c37; }
+    --alloc:#4f9bd1; --spent:#f0925a; --rev:#9cc260; --soft:#232c37; --head:#16202a; --tint:45%; --ombre:none; }
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--brand);color:var(--brand-ink);padding:10px 16px calc(10px);padding-top:calc(10px + env(safe-area-inset-top))}
-header .row{display:flex;gap:8px;align-items:center}
-header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header select{font-size:15px;padding:6px 8px;border-radius:8px;border:0;background:rgba(255,255,255,.92);color:#18212b;max-width:55vw}
-#syncdot{width:10px;height:10px;border-radius:50%;background:#999;flex:none}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--head);color:#fff;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+header .row{display:flex;gap:2px;align-items:center;max-width:900px;margin:0 auto}
+header :focus-visible{outline-color:#fff}
+.hb{position:relative;display:grid;place-items:center;width:42px;height:42px;flex:none;border:0;border-radius:12px;background:none;color:#fff;cursor:pointer}
+.hb:hover{background:rgba(255,255,255,.12)}.hb:disabled{opacity:.3;background:none;cursor:default}
+.mois{flex:1;min-width:0;text-align:center}
+header select{font-size:17px;font-weight:700;min-height:28px;padding:2px 4px;border:0;border-radius:8px;background:transparent;color:#fff;width:auto;max-width:100%;text-align:center;text-align-last:center;cursor:pointer}
+header select option{background:var(--card);color:var(--ink);font-weight:400}
+#syncdot{position:absolute;right:7px;top:8px;width:10px;height:10px;border-radius:50%;background:#9aa6b3;border:2px solid var(--head)}
 #syncdot.ok{background:#4cc27e}#syncdot.busy{background:#e0a53a}#syncdot.err{background:#ef6b62}
-header .period{font-size:12px;opacity:.9;margin-top:2px}
+header .period{font-size:12px;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns.small .btn{flex:1;padding:8px 6px;white-space:nowrap}
 main{padding:12px 16px 96px;max-width:900px;margin:0 auto}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;border:0;background:none;color:var(--muted);padding:8px 2px 10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-nav button svg{width:22px;height:22px}
-nav button.on{color:var(--brand);font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-.card h2{font-size:15px;margin:0 0 8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:5}
+nav .marque{display:none}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:4px 0;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-radius:12px}
+nav button .i{width:52px;height:28px;padding:3px 0;border-radius:14px}
+nav button.on{color:var(--brand);font-weight:700}
+nav button.on .i{background:var(--soft)}
+nav button[data-v=depense] .i{background:var(--brand);color:var(--brand-ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--ombre)}
+.card h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
+.card h2>.i,.card summary>.i{color:var(--brand)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .kpi{background:var(--soft);border-radius:10px;padding:8px 10px}
 .kpi .l{font-size:12px;color:var(--muted)}.kpi .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .pos{color:var(--ok)}.neg{color:var(--bad)}.wrn{color:var(--warn)}
 .muted{color:var(--muted)}.small{font-size:12px}
-.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 14px;font-size:14px;cursor:pointer}
+.btn:hover{border-color:var(--brand)}
+.btn .i{width:18px;height:18px}.btn:not(.pri):not(.bad):not(.ecoute) .i{color:var(--brand)}
+.btn.small{min-height:36px}
 .btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
 .btn.ecoute{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn.bad{color:var(--bad)}
+.liste{display:grid}
+.liste .btn{justify-content:flex-start;text-align:left;gap:12px;min-height:48px;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 4px;background:none;font-size:15px}
+.liste .btn:first-child{border-top:0}.liste .btn:hover{background:var(--soft)}.liste .btn .i{width:20px;height:20px}
+.saisie{display:grid;grid-template-columns:repeat(var(--n),1fr);column-gap:8px;margin-bottom:12px}
+.saisie #fc_z,.saisie #fc_z>div:first-child,.saisie .vx{display:contents}
+.saisie #fc_msg,.saisie #vx_z,.saisie #vx_msg{order:1;grid-column:1/-1;min-width:0}
+.btn.tuile{flex-direction:column;gap:4px;padding:10px 4px;background:var(--soft);border-color:transparent;font-weight:600}
+.btn.tuile .i{width:24px;height:24px}
+.btn.tuile.ecoute{background:var(--bad)}
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));column-gap:10px}
+.jeton{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:10px;color:color-mix(in srgb,var(--g),#fff var(--tint));background:color-mix(in srgb,var(--g) 14%,transparent)}
+.jeton .i{width:18px;height:18px}
+.hero .l{font-size:13px;color:var(--muted)}.hero .v{font-size:32px;line-height:1.2;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.jauge{position:relative;margin:10px 0 6px}.jauge .bar{height:12px;border-radius:6px;margin:0}
+.jauge u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.lignes{margin:12px 0 0}.lignes div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.lignes dt{color:var(--muted)}.lignes dt small{font-size:12px}.lignes dd{margin:0;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+details.card summary{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;cursor:pointer;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"+";margin-left:auto;font-size:20px;line-height:1;color:var(--muted)}details.card[open] summary::after{content:"−"}
 .btn:disabled{opacity:.5}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%;min-height:42px}
+input[type=checkbox]{min-height:0;accent-color:var(--brand);vertical-align:-2px}
 input.amt{text-align:right;font-variant-numeric:tabular-nums}
-.rub{display:grid;grid-template-columns:44px 1fr 120px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.rub{display:grid;grid-template-columns:1fr 116px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .rub:first-child{border-top:0}
-.rub .code{font-size:12px;font-weight:700;color:var(--brand)}
-.rub .lib{font-size:14px;cursor:pointer;word-break:break-word}
-.rub .prev{font-size:11.5px;color:var(--muted)}
-.grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+.code{font-size:12px;font-weight:700;color:var(--brand);margin-right:2px}
+.rub .lib{display:block;width:100%;border:0;background:none;color:inherit;padding:2px 0;text-align:left;font-size:15px;cursor:pointer;word-break:break-word}
+.rub .lib:hover{color:var(--brand)}
+.rub .prev{font-size:12px;color:var(--muted)}
+.grp{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;margin:18px 0 4px}
 .bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:4px}
 .bar i{display:block;height:100%;background:var(--ok)}
 .bar i.w{background:var(--warn)}.bar i.b{background:var(--bad)}
@@ -64,10 +103,11 @@ input.amt{text-align:right;font-variant-numeric:tabular-nums}
 .sold .t b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dep{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
 .dep:first-child{border-top:0}
-.dep>div:first-child{min-width:0;flex:1;word-break:break-word}
-.dep .x{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:0 4px}
+.dep>.d{min-width:0;flex:1;word-break:break-word}
+.dep .x{display:grid;place-items:center;width:40px;height:40px;margin-right:-8px;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+.dep .x:hover{color:var(--bad);background:var(--soft)}.dep .x .i{width:18px;height:18px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;white-space:nowrap;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:600}
 .scroll{overflow-x:auto}
@@ -76,10 +116,10 @@ th{color:var(--muted);font-weight:600}
 svg text{fill:var(--muted);font-size:11px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#18212b;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
-dialog{border:0;border-radius:14px;padding:16px;max-width:460px;width:calc(100vw - 32px);background:var(--card);color:var(--ink)}
+dialog{border:0;border-radius:18px;padding:16px;max-width:460px;width:calc(100vw - 32px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-.sticky-tot{position:sticky;bottom:64px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
-.sticky-tot .t{display:flex;justify-content:space-between}
+.sticky-tot{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:9px 14px;margin-top:8px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.sticky-tot .t span{display:block;font-size:12px;color:var(--muted)}.sticky-tot .t b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
 .empty{text-align:center;padding:24px 8px;color:var(--muted)}
 .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--soft);color:var(--muted)}
@@ -88,30 +128,91 @@ body.locked>header,body.locked>main,body.locked>nav,body.locked>dialog{display:n
 body.locked #lock{display:flex;min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;padding:16px}
 #lock form{width:100%;max-width:360px;padding:20px;margin:0}
 #lock img{display:block;margin:0 auto 10px;border-radius:12px}
-#lock h2{text-align:center;font-size:18px}
+#lock h2{justify-content:center;text-align:center;font-size:18px}
 #lock .btn{width:100%;margin-top:8px}
 .btn.lien{border-color:transparent;background:none;color:var(--brand)}
 .lkerr{min-height:1.4em;margin:8px 0 0}
 .code8{font:700 26px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-align:center;background:var(--soft);border-radius:10px;padding:10px;margin:10px 0;user-select:all}
+/* Ordinateur : menu à gauche */
+@media (min-width:1000px){
+  body:not(.locked){padding-left:212px}
+  nav{top:0;right:auto;width:212px;flex-direction:column;gap:4px;padding:14px 12px;border-top:0;border-right:1px solid var(--line);z-index:6}
+  nav .marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;padding:2px 6px 16px}.marque img{border-radius:9px}
+  nav button{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:8px 10px;min-height:46px}
+  nav button:hover,nav button.on{background:var(--soft)}
+  nav button .i,nav button.on .i{width:30px;height:30px;padding:4px;border-radius:9px}
+  .sticky-tot{bottom:16px}main{padding-top:20px;padding-bottom:32px}.toast{bottom:28px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body class="locked">
+<svg style="display:none" aria-hidden="true"><symbol id="i-budget" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-soldes" viewBox="0 0 24 24"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6"/><path d="M17 14h.01"/></symbol>
+<symbol id="i-rapports" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></symbol>
+<symbol id="i-reglages" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-galerie" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/></symbol>
+<symbol id="i-micro" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-suppr" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+<symbol id="i-repeter" viewBox="0 0 24 24"><path d="M17 3l4 4-4 4"/><path d="M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4"/><path d="M21 13v2a2 2 0 0 1-2 2H3"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-calplus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></symbol>
+<symbol id="i-gauche" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-droite" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-haut" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-bas" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="i-retirer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+<symbol id="i-nuage" viewBox="0 0 24 24"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 19z"/></symbol>
+<symbol id="i-synchro" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L3 10M3 4v6h6M4 13a8 8 0 0 0 14.3 4l2.7-3M21 20v-6h-6"/></symbol>
+<symbol id="i-fichier" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-dossier" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-importer" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-exporter" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-sauver" viewBox="0 0 24 24"><path d="M5 3h11l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h7V3M7 21v-7h10v7"/></symbol>
+<symbol id="i-fusion" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 5 5 10 5"/></symbol>
+<symbol id="i-verrou" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-cle" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.3 11.7L20 3M16 7l3 3"/></symbol>
+<symbol id="i-sortir" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-donnees" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-revenu" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="i-rythme" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></symbol>
+<symbol id="i-liste" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+<symbol id="i-g0" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20.5h18"/></symbol>
+<symbol id="i-g1" viewBox="0 0 24 24"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M3 8h18v4H3zM12 8v13M12 8c-2-5-7-5-6-2 .4 1.5 3 2 6 2zM12 8c2-5 7-5 6-2-.4 1.5-3 2-6 2z"/></symbol>
+<symbol id="i-g2" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></symbol>
+<symbol id="i-g3" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v4c0 1.7 3 3 7 3s7-1.3 7-3V6M5 10v4c0 1.7 3 3 7 3s7-1.3 7-3v-4M5 14v4c0 1.7 3 3 7 3s7-1.3 7-3v-4"/></symbol>
+<symbol id="i-g4" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></symbol>
+<symbol id="i-g5" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+<symbol id="i-g6" viewBox="0 0 24 24"><path d="M3 12h18v5H3zM5 12l2-6h10l2 6M6 17v2.500M18 17v2.500M6.5 14.500h.01M17.5 14.500h.01"/></symbol>
+<symbol id="i-g7" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6"/></symbol>
+<symbol id="i-g8" viewBox="0 0 24 24"><path d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6M9.5 14v2.500M14.5 14v2.5"/></symbol>
+<symbol id="i-g9" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.8-6 6.5-6s6.5 2 6.5 6M16 4.800a3.5 3.5 0 0 1 0 6.400M18 14.500c2.3.8 3.5 2.7 3.5 5.5"/></symbol>
+<symbol id="i-g10" viewBox="0 0 24 24"><path d="M12 20.500S3 15 3 8.800A4.8 4.8 0 0 1 12 6.500a4.8 4.8 0 0 1 9 2.300c0 6.2-9 11.7-9 11.700z"/><path d="M12 9.500v5M9.5 12h5"/></symbol>
+<symbol id="i-g11" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+<symbol id="i-gx" viewBox="0 0 24 24"><path d="M3 4v8l9 9 8-8-9-9z"/><path d="M7.5 8h.01"/></symbol>
+</svg>
 <div id="lock"></div>
 <header>
   <div class="row">
-    <span id="syncdot" title="Synchronisation"></span>
-    <h1>Budget Perso</h1>
-    <select id="moisSel" aria-label="Mois"></select>
+    <button class="hb" id="moisPrec" aria-label="Mois précédent" title="Mois précédent"><svg class="i" aria-hidden="true"><use href="#i-gauche"/></svg></button>
+    <div class="mois"><select id="moisSel" aria-label="Mois"></select><div class="period" id="periodTxt"></div></div>
+    <button class="hb" id="moisSuiv" aria-label="Mois suivant" title="Mois suivant"><svg class="i" aria-hidden="true"><use href="#i-droite"/></svg></button>
+    <button class="hb" id="syncBtn" aria-label="Synchroniser" title="Synchroniser"><svg class="i" aria-hidden="true"><use href="#i-nuage"/></svg><span id="syncdot"></span></button>
+    <button class="hb" aria-label="Verrouiller l'application" title="Verrouiller" onclick="Lock.verrouiller()"><svg class="i" aria-hidden="true"><use href="#i-verrou"/></svg></button>
   </div>
-  <div class="period" id="periodTxt"></div>
 </header>
 <main id="main"></main>
-<nav id="nav">
-  <button data-v="budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h3M8 16h6"/></svg>Budget</button>
-  <button data-v="depense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Dépense</button>
-  <button data-v="soldes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Soldes</button>
-  <button data-v="rapports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>Rapports</button>
-  <button data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>
+<nav id="nav" aria-label="Menu">
+  <div class="marque"><img src="icon-192.png" alt="" width="34" height="34">Budget Perso</div>
+  <button data-v="budget"><svg class="i" aria-hidden="true"><use href="#i-budget"/></svg>Budget</button>
+  <button data-v="soldes"><svg class="i" aria-hidden="true"><use href="#i-soldes"/></svg>Soldes</button>
+  <button data-v="depense"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Dépense</button>
+  <button data-v="rapports"><svg class="i" aria-hidden="true"><use href="#i-rapports"/></svg>Rapports</button>
+  <button data-v="reglages"><svg class="i" aria-hidden="true"><use href="#i-reglages"/></svg>Réglages</button>
 </nav>
 <div class="toast" id="toast"></div>
 <dialog id="dlg"></dialog>
@@ -128,6 +229,7 @@ const GROUP_COLORS = ["#1f5f8b","#7b4fa0","#d0558c","#1d7a46","#e07b39","#3a9bb5
 
 /* ==================== Utilitaires ==================== */
 const $ = s => document.querySelector(s);
+const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const now = () => Date.now();
 const uid = () => now().toString(36) + Math.random().toString(36).slice(2, 8);
 const fmtN = n => new Intl.NumberFormat("fr-FR", {maximumFractionDigits: 0}).format(Math.round(n || 0));
@@ -145,6 +247,8 @@ const nextKey = k => { let [y, m] = k.split("-").map(Number); m++; if (m > 12) {
 const prevKeyOf = k => { let [y, m] = k.split("-").map(Number); m--; if (m < 1) { m = 12; y--; } return y + "-" + pad(m); };
 const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return isoDate(d); };
 const addMonths = (s, n) => { const d = new Date(s + "T12:00:00"); d.setMonth(d.getMonth() + n); return isoDate(d); };
+const jeton = g => { const i = GROUPES.indexOf(g); return `<span class="jeton" style="--g:${GROUP_COLORS[i < 0 ? 11 : i]}">${ic(i < 0 ? "gx" : "g" + i)}</span>`; };
+const titreGroupe = g => `<div class="grp">${jeton(g)}${esc(g)}</div>`;
 function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), ms); }
 
 /* ==================== Données ==================== */
@@ -283,7 +387,7 @@ const FH = {
 };
 const Sync = {
   state: "off", msg: "", timer: null, running: false,
-  set(s, m) { this.state = s; this.msg = m || ""; const d = $("#syncdot"); d.className = s === "ok" ? "ok" : s === "busy" ? "busy" : s === "err" ? "err" : ""; d.title = m || s; if (CFG.vue === "reglages") renderReglages(); },
+  set(s, m) { this.state = s; this.msg = m || ""; const d = $("#syncdot"); d.className = s === "ok" ? "ok" : s === "busy" ? "busy" : s === "err" ? "err" : ""; $("#syncBtn").title = $("#syncBtn").ariaLabel = "Synchronisation : " + (m || s); if (CFG.vue === "reglages") renderReglages(); },
   schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), 2500); },
   async run(ask = false) {
     if (this.running) { this.schedule(); return; }
@@ -320,8 +424,9 @@ function renderHeader() {
   const sel = $("#moisSel"), ks = moisKeys();
   sel.innerHTML = ks.length ? ks.slice().reverse().map(k => `<option value="${k}" ${k === CFG.mois ? "selected" : ""}>${moisTitre(k)}</option>`).join("") : `<option>Aucun mois</option>`;
   const m = M();
-  $("#periodTxt").textContent = m ? `Période du ${fmtDate(m.debut)} au ${fmtDate(m.fin)}` : "Créez votre premier mois dans Budget";
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === CFG.vue));
+  $("#periodTxt").textContent = m ? `Du ${fmtDate(m.debut)} au ${fmtDate(m.fin)}` : "Créez votre premier mois dans Budget";
+  document.querySelectorAll("nav button").forEach(b => { const on = b.dataset.v === CFG.vue; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const i = ks.indexOf(CFG.mois); $("#moisPrec").disabled = i <= 0; $("#moisSuiv").disabled = i < 0 || i >= ks.length - 1;
 }
 function render() {
   if (!D.mois[CFG.mois] || D.mois[CFG.mois].del) CFG.mois = moisCourantParDefaut();
@@ -336,48 +441,48 @@ function renderBudget() {
   if (!m) {
     main.innerHTML = `<div class="card"><h2>Bienvenue</h2>
       <p>Commencez en important votre classeur Excel actuel (chaque onglet devient un mois), ou créez un mois vide.</p>
-      <div class="btns"><button class="btn pri" onclick="importerExcel()">Importer le fichier Excel</button>
-      <button class="btn" onclick="dlgNouveauMois()">Créer un mois</button></div>
+      <div class="btns"><button class="btn pri" onclick="importerExcel()">${ic("importer")}Importer le fichier Excel</button>
+      <button class="btn" onclick="dlgNouveauMois()">${ic("calplus")}Créer un mois</button></div>
       <p class="small muted">Pour retrouver vos données sur le téléphone et l'ordinateur, configurez OneDrive dans Réglages.</p></div>`;
     return;
   }
   const pk = prevKeyOf(k), pm = D.mois[pk] && !D.mois[pk].del ? pk : null;
   const pdep = pm ? depenseParRub(pm) : {};
   const rs = moisRubs(k);
-  let html = `<div class="card"><h2>Revenus du mois</h2>`;
+  let html = `<div class="card"><h2>${ic("revenu")}Revenus du mois</h2>`;
   (m.revenus || []).forEach((r, i) => { if (r.del) return;
     const prevR = pm ? (D.mois[pm].revenus || []).find(x => !x.del && norm(x.lib) === norm(r.lib)) : null;
-    html += `<div class="rub"><span class="code">R${i + 1}</span><div><div class="lib" onclick="dlgRevenu(${i})">${esc(r.lib)}</div>${prevR ? `<div class="prev">Mois préc. : ${fmt(prevR.m)}</div>` : ""}</div>
-      <input class="amt" inputmode="numeric" value="${fmtN(r.m)}" onfocus="this.select()" onchange="setRevenu(${i},this.value)"></div>`; });
-  html += `<div class="btns" style="margin-top:8px"><button class="btn" onclick="dlgRevenu(-1)">+ Revenu</button></div></div>`;
+    html += `<div class="rub"><div><button class="lib" title="Modifier" onclick="dlgRevenu(${i})">${esc(r.lib)}</button>${prevR ? `<div class="prev">Mois préc. : ${fmt(prevR.m)}</div>` : ""}</div>
+      <input class="amt" inputmode="numeric" aria-label="Montant ${esc(r.lib)}" value="${fmtN(r.m)}" onfocus="this.select()" onchange="setRevenu(${i},this.value)"></div>`; });
+  html += `<div class="btns" style="margin-top:8px"><button class="btn" onclick="dlgRevenu(-1)">${ic("plus")}Revenu</button></div></div>`;
 
-  html += `<div class="card"><h2>Rubriques et plafonds</h2>
+  html += `<div class="card"><h2>${ic("budget")}Rubriques et plafonds</h2>
     <div class="btns" style="margin-bottom:6px">
-      ${pm ? `<button class="btn" onclick="reconduire()">Reconduire les montants de ${moisTitre(pm)}</button>` : ""}
-      <button class="btn" onclick="dlgRubrique(null)">+ Rubrique</button>
+      ${pm ? `<button class="btn" onclick="reconduire()">${ic("repeter")}Reprendre ${moisShort(pm)}</button>` : ""}
+      <button class="btn" onclick="dlgRubrique(null)">${ic("plus")}Rubrique</button>
     </div>`;
   if (!rs.length) html += `<div class="empty">Aucune rubrique dans ce mois.</div>`;
+  else html += `<p class="small muted" style="margin:0">Touchez un libellé pour le modifier.</p>`;
   let lastG = null;
   for (const r of rs) {
-    if (r.groupe !== lastG) { html += `<div class="grp">${esc(r.groupe)}</div>`; lastG = r.groupe; }
+    if (r.groupe !== lastG) { html += titreGroupe(r.groupe); lastG = r.groupe; }
     const pa = pm ? alloue(pm, r.id) : null, pd = pm ? (pdep[r.id] || 0) : null;
-    html += `<div class="rub"><span class="code">${esc(r.code)}</span>
-      <div><div class="lib" onclick="dlgRubrique('${r.id}')">${esc(r.libelle)}</div>
-      ${pm ? `<div class="prev">Mois préc. : alloué ${fmt(pa)} · dépensé <span class="${pd > pa ? "neg" : ""}">${fmt(pd)}</span></div>` : ""}</div>
-      <input class="amt" inputmode="numeric" value="${fmtN(alloue(k, r.id))}" onfocus="this.select()" onchange="setAlloc('${r.id}',this.value)"></div>`;
+    html += `<div class="rub"><div><button class="lib" title="Modifier" onclick="dlgRubrique('${r.id}')"><span class="code">${esc(r.code)}</span> ${esc(r.libelle)}</button>
+      ${pm ? `<div class="prev">Mois préc. : ${fmt(pa)}<br>Dépensé : <span class="${pd > pa ? "neg" : ""}">${fmt(pd)}</span></div>` : ""}</div>
+      <input class="amt" inputmode="numeric" aria-label="Plafond ${esc(r.libelle)}" value="${fmtN(alloue(k, r.id))}" onfocus="this.select()" onchange="setAlloc('${r.id}',this.value)"></div>`;
   }
   const absentes = rubs().filter(r => r.actif !== false && !(m.alloc[r.id] && !m.alloc[r.id].del));
-  if (absentes.length) html += `<div class="btns" style="margin-top:10px"><button class="btn" onclick="dlgAjouterExistante()">Ajouter une rubrique existante (${absentes.length})</button></div>`;
+  if (absentes.length) html += `<div class="btns" style="margin-top:10px"><button class="btn" onclick="dlgAjouterExistante()">${ic("plus")}Ajouter une rubrique existante (${absentes.length})</button></div>`;
   html += `</div>`;
   const t = totaux(k);
   html += `<div class="sticky-tot">
-    <div class="t"><span>Total alloué</span><b>${fmt(t.alloue)}</b></div>
+    <div class="t"><span>Alloué</span><b>${fmt(t.alloue)}</b></div>
     <div class="t"><span>Revenus</span><b>${fmt(t.revenus)}</b></div>
-    <div class="t"><span>Solde (revenus − alloué)</span><b class="${t.nonAlloue < 0 ? "neg" : "pos"}">${fmt(t.nonAlloue)}</b></div></div>
-    <div class="card" style="margin-top:12px"><h2>Mois</h2><div class="btns">
-      <button class="btn pri" onclick="dlgNouveauMois()">Créer le mois suivant</button>
-      <button class="btn" onclick="dlgPeriode()">Modifier la période</button>
-      <button class="btn bad" onclick="supprimerMois()">Supprimer ce mois</button></div></div>`;
+    <div class="t"><span>Non alloué</span><b class="${t.nonAlloue < 0 ? "neg" : "pos"}">${fmt(t.nonAlloue)}</b></div></div>
+    <div class="card" style="margin-top:12px"><h2>${ic("cal")}Gestion du mois</h2><div class="btns">
+      <button class="btn pri" onclick="dlgNouveauMois()">${ic("calplus")}Créer le mois suivant</button>
+      <button class="btn" onclick="dlgPeriode()">${ic("cal")}Modifier la période</button>
+      <button class="btn bad" onclick="supprimerMois()">${ic("suppr")}Supprimer ce mois</button></div></div>`;
   main.innerHTML = html;
 }
 function setAlloc(rid, v) { const m = M(); m.alloc[rid] = { m: parseAmt(v), u: now() }; save(); renderBudget(); }
@@ -435,7 +540,7 @@ function dlgRevenu(i) {
   openDlg(`<h2 style="margin-top:0">${i >= 0 ? "Modifier le revenu" : "Nouveau revenu"}</h2>
     <label class="f">Libellé</label><input id="rv_l" value="${esc(r.lib)}">
     <label class="f">Montant</label><input id="rv_m" class="amt" inputmode="numeric" value="${fmtN(r.m)}">
-    <div class="btns" style="margin-top:14px;justify-content:space-between">${i >= 0 ? `<button class="btn bad" id="rv_x">Supprimer</button>` : "<span></span>"}
+    <div class="btns" style="margin-top:14px;justify-content:space-between">${i >= 0 ? `<button class="btn bad" id="rv_x">${ic("suppr")}Supprimer</button>` : "<span></span>"}
     <span class="btns"><button class="btn" onclick="closeDlg()">Annuler</button><button class="btn pri" id="rv_ok">OK</button></span></div>`);
   $("#rv_ok").onclick = () => { const lib = $("#rv_l").value.trim() || "Revenu"; const v = parseAmt($("#rv_m").value);
     if (i >= 0) { r.lib = lib; r.m = v; } else m.revenus.push({ lib, m: v }); m.u = now(); save(); closeDlg(); render(); };
@@ -449,7 +554,7 @@ function dlgRubrique(rid) {
     <label class="f">Libellé</label><textarea id="rb_l" rows="2">${esc(r.libelle)}</textarea>
     <label class="f">Groupe (pour les rapports)</label><select id="rb_g">${groupes.map(g => `<option ${g === r.groupe ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
     ${rid ? "" : `<label class="f">Plafond pour ${moisTitre(CFG.mois)}</label><input id="rb_m" class="amt" inputmode="numeric" value="0">`}
-    ${rid ? `<div class="btns" style="margin-top:10px"><button class="btn" id="rb_up">↑ Monter</button><button class="btn" id="rb_dn">↓ Descendre</button><button class="btn bad" id="rb_rm">Retirer de ce mois</button></div>` : ""}
+    ${rid ? `<div class="btns" style="margin-top:10px"><button class="btn" id="rb_up">${ic("haut")}Monter</button><button class="btn" id="rb_dn">${ic("bas")}Descendre</button><button class="btn bad" id="rb_rm">${ic("retirer")}Retirer de ce mois</button></div>` : ""}
     <div class="btns" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeDlg()">Annuler</button><button class="btn pri" id="rb_ok">Enregistrer</button></div>`);
   $("#rb_ok").onclick = () => {
     const t = now(); const lib = $("#rb_l").value.trim(); if (!lib) { toast("Libellé requis"); return; }
@@ -486,18 +591,17 @@ function renderDepense() {
   const rs = moisRubs(k), dp = depenseParRub(k);
   const last = CFG.lastRub && rs.find(r => r.id === CFG.lastRub) ? CFG.lastRub : rs[0]?.id;
   const def = (m.debut <= today() && today() <= m.fin) ? today() : (m.debut || today());
-  let html = `<div class="card"><h2>Valider une dépense</h2>
-    ${FC_HTML}
-    ${VX_HTML}
+  let html = `<div class="card"><h2>Nouvelle dépense</h2>
+    <div class="saisie" style="--n:${FC_TACTILE ? 3 : 2}">${FC_HTML}${VX_HTML}</div>
     <label class="f">Rubrique</label>
     <select id="dp_r">${rs.map(r => { const rest = alloue(k, r.id) - (dp[r.id] || 0); return `<option value="${r.id}" ${r.id === last ? "selected" : ""}>${esc(r.code)} · ${esc(r.libelle.split("\n")[0])} (reste ${fmtN(rest)})</option>`; }).join("")}</select>
     <div id="dp_info" class="small" style="margin-top:6px"></div>
-    <label class="f">Montant (F CFA)</label><input id="dp_m" class="amt" inputmode="numeric" placeholder="0" style="font-size:20px">
-    <label class="f">Date</label><input id="dp_d" type="date" value="${def}">
-    <label class="f">Note (facultatif)</label><input id="dp_n" placeholder="ex. Station Total Cadjehoun">
-    <div class="btns" style="margin-top:12px"><button class="btn pri" id="dp_ok" style="flex:1;padding:12px">Valider la dépense</button></div></div>`;
+    <label class="f">Montant (F CFA)</label><input id="dp_m" class="amt" inputmode="numeric" placeholder="0" style="font-size:26px;font-weight:700">
+    <div class="deux"><div><label class="f">Date</label><input id="dp_d" type="date" value="${def}">
+    </div><div><label class="f">Note (facultatif)</label><input id="dp_n" placeholder="ex. Station Total"></div></div>
+    <div class="btns" style="margin-top:12px"><button class="btn pri" id="dp_ok" style="flex:1;min-height:50px;font-size:16px">${ic("ok")}Valider la dépense</button></div></div>`;
   const list = depsMois(k).sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.u - a.u);
-  html += `<div class="card"><h2>Dépenses de ${moisTitre(k)} <span class="pill">${list.length}</span></h2>`;
+  html += `<div class="card"><h2>${ic("liste")}Dépenses de ${moisTitre(k)} <span class="pill">${list.length}</span></h2>`;
   html += list.length ? list.slice(0, 60).map(depLigne).join("") : `<div class="empty">Aucune dépense saisie.</div>`;
   if (list.length > 60) html += `<p class="small muted">… ${list.length - 60} plus anciennes (voir Soldes › rubrique)</p>`;
   html += `</div>`;
@@ -631,7 +735,7 @@ function vxAnalyser(phrase, rs) {
 const Voix = {
   rec: null, texte: "", final: "",
   msg(html) { const e = $("#vx_msg"); if (e) e.innerHTML = html; },
-  bouton() { const b = $("#vx_b"); if (b) { b.classList.toggle("ecoute", !!this.rec); b.querySelector("span").textContent = this.rec ? "J'écoute… (toucher pour arrêter)" : "Dicter une dépense"; } },
+  bouton() { const b = $("#vx_b"); if (b) { b.classList.toggle("ecoute", !!this.rec); b.innerHTML = this.rec ? ic("stop") + "Arrêter" : ic("micro") + "Dicter"; b.ariaLabel = this.rec ? "Arrêter la dictée" : "Dicter une dépense"; } },
   montrerTexte(t) { const z = $("#vx_z"); if (!z) return; z.classList.remove("hidden"); if (t !== undefined) $("#vx_t").value = t; },
   basculer() { if (this.rec) this.rec.stop(); else this.demarrer(); },
   annuler() { const r = this.rec; this.rec = null; if (r) try { r.abort(); } catch (e) {} this.bouton(); },
@@ -653,7 +757,7 @@ const Voix = {
         "service-not-allowed": "La dictée n'est pas disponible dans ce navigateur. Ouvrez l'application avec Chrome ou Edge.",
         "audio-capture": "Aucun micro détecté.", network: "Service de dictée injoignable. Vérifiez la connexion Internet.",
         "language-not-supported": "Le français n'est pas disponible pour la dictée dans ce navigateur." })[err] || "Je n'ai rien entendu. Réessayez, ou tapez la phrase ci-dessous."); };
-    this.rec = r; this.msg(`<span class="muted">Exemple : « 5 000 francs de carburant hier »</span>`); this.bouton();
+    this.rec = r; this.msg(`<b>J'écoute…</b> <span class="muted">Exemple : « 5 000 francs de carburant hier »</span>`); this.bouton();
     try { r.start(); } catch (e) { this.rec = null; this.bouton(); this.echec("La dictée n'a pas pu démarrer."); }
   },
   echec(m) { this.montrerTexte(); this.msg(`<span class="wrn">${esc(m)}</span>`); },
@@ -676,8 +780,8 @@ const Voix = {
     $("#vx_msg").querySelectorAll("button").forEach(b => b.onclick = () => { $("#dp_r").value = b.dataset.r; $("#dp_r").onchange(); this.msg(`Rubrique : <b>${esc($("#dp_r").selectedOptions[0].textContent)}</b>`); });
   }
 };
-const VX_HTML = `<div style="margin-bottom:6px">
-    <button class="btn" id="vx_b" style="width:100%;padding:12px">🎤 <span>Dicter une dépense</span></button>
+const VX_HTML = `<div class="vx">
+    <button class="btn tuile" id="vx_b" aria-label="Dicter une dépense">${ic("micro")}Dicter</button>
     <div id="vx_z" class="hidden"><label class="f" for="vx_t">Phrase dictée ou tapée (modifiable)</label>
       <div style="display:flex;gap:8px"><input id="vx_t" placeholder="ex. 5000 francs de carburant hier" enterkeyhint="done"><button class="btn" id="vx_ok">Remplir</button></div></div>
     <div id="vx_msg" class="small" style="margin-top:6px" aria-live="polite"></div></div>`;
@@ -911,9 +1015,9 @@ const Facture = {
   }
 };
 const FC_TACTILE = matchMedia("(pointer:coarse)").matches;
-const FC_HTML = `<div id="fc_z" style="margin-bottom:6px"><div style="display:flex;gap:8px">
-    ${FC_TACTILE ? `<button class="btn fc" id="fc_b" style="flex:1;padding:12px">📷 Photographier une facture</button><button class="btn fc" id="fc_g" style="padding:12px">Galerie</button>`
-      : `<button class="btn fc" id="fc_g" style="flex:1;padding:12px">📷 Choisir la photo d'une facture</button>`}</div>
+const FC_HTML = `<div id="fc_z"><div>
+    ${FC_TACTILE ? `<button class="btn tuile fc" id="fc_b" aria-label="Photographier une facture">${ic("photo")}Photo</button><button class="btn tuile fc" id="fc_g" aria-label="Choisir une facture dans la galerie">${ic("galerie")}Galerie</button>`
+      : `<button class="btn tuile fc" id="fc_g" aria-label="Choisir la photo d'une facture">${ic("photo")}Facture</button>`}</div>
     <div id="fc_msg" class="small" style="margin-top:6px" aria-live="polite"></div></div>`;
 function fcBrancher() { if ($("#fc_b")) $("#fc_b").onclick = () => Facture.choisir(true); $("#fc_g").onclick = () => Facture.choisir(false); }
 // Réaffichage après synchro sans perdre une dépense en cours de saisie ou de dictée
@@ -927,8 +1031,8 @@ function renderSansPerte() {
 
 function depLigne(d) {
   const r = D.rubriques[d.rub];
-  return `<div class="dep"><div><div>${esc(r ? r.code + " · " + r.libelle.split("\n")[0] : "?")}</div><div class="small muted">${fmtDate(d.date)}${d.note ? " · " + esc(d.note) : ""}</div></div>
-    <div style="display:flex;align-items:center;gap:4px"><b style="white-space:nowrap">${fmt(d.montant)}</b><button class="x" title="Supprimer" onclick="supprDep('${d.id}')">×</button></div></div>`;
+  return `<div class="dep">${jeton(r?.groupe)}<div class="d"><div>${esc(r ? r.code + " · " + r.libelle.split("\n")[0] : "?")}</div><div class="small muted">${fmtDate(d.date)}${d.note ? " · " + esc(d.note) : ""}</div></div>
+    <div style="display:flex;align-items:center;gap:4px"><b style="white-space:nowrap">${fmt(d.montant)}</b><button class="x" title="Supprimer" aria-label="Supprimer cette dépense" onclick="supprDep('${d.id}')">${ic("suppr")}</button></div></div>`;
 }
 function supprDep(id) { const d = D.depenses[id]; if (!confirm(`Supprimer la dépense de ${fmt(d.montant)} du ${fmtDate(d.date)} ?`)) return; d.del = true; d.u = now(); save(); render(); }
 
@@ -939,20 +1043,19 @@ function renderSoldes() {
   const t = totaux(k), dp = depenseParRub(k), rs = moisRubs(k);
   const m = M(); let pct = "";
   if (m.debut && m.fin) { const a = new Date(m.debut + "T00:00"), b = new Date(m.fin + "T23:59"), n = new Date(); const p = Math.min(1, Math.max(0, (n - a) / (b - a))); pct = Math.round(p * 100); }
-  let html = `<div class="card"><h2>Synthèse de ${moisTitre(k)}</h2><div class="grid">
-    <div class="kpi"><div class="l">Revenus</div><div class="v">${fmt(t.revenus)}</div></div>
-    <div class="kpi"><div class="l">Total alloué</div><div class="v">${fmt(t.alloue)}</div></div>
-    <div class="kpi"><div class="l">Total dépensé</div><div class="v">${fmt(t.depense)}</div></div>
-    <div class="kpi"><div class="l">Reste à dépenser (alloué − dépensé)</div><div class="v ${t.reste < 0 ? "neg" : "pos"}">${fmt(t.reste)}</div></div>
-    <div class="kpi"><div class="l">Solde réel (revenus − dépensé)</div><div class="v ${t.soldeReel < 0 ? "neg" : "pos"}">${fmt(t.soldeReel)}</div></div>
-    <div class="kpi"><div class="l">Non alloué (revenus − alloué)</div><div class="v ${t.nonAlloue < 0 ? "neg" : ""}">${fmt(t.nonAlloue)}</div></div>
-    </div>${pct !== "" ? `<p class="small muted" style="margin:8px 0 0">${pct} % de la période écoulée · ${t.alloue ? Math.round(t.depense / t.alloue * 100) : 0} % du budget consommé</p>` : ""}</div>`;
-  html += `<div class="card"><h2>Solde par rubrique</h2>`;
+  const conso = t.alloue ? Math.round(t.depense / t.alloue * 100) : 0;
+  const ligne = (l, d, v, c = "") => `<div><dt>${l}${d ? ` <small>(${d})</small>` : ""}</dt><dd class="${c}">${fmt(v)}</dd></div>`;
+  let html = `<div class="card hero"><div class="l">Reste à dépenser</div><div class="v ${t.reste < 0 ? "neg" : "pos"}">${fmt(t.reste)}</div>
+    <div class="jauge"><div class="bar"><i class="${conso > 100 ? "b" : conso > 85 ? "w" : ""}" style="width:${Math.min(100, conso)}%"></i></div>${pct !== "" ? `<u style="left:${pct}%"></u>` : ""}</div>
+    <div class="small muted">${conso} % du budget dépensé${pct !== "" ? ` · trait : ${pct} % de la période écoulée` : ""}</div>
+    <dl class="lignes">${ligne("Revenus", "", t.revenus)}${ligne("Total alloué", "", t.alloue)}${ligne("Total dépensé", "", t.depense)}
+    ${ligne("Solde réel", "revenus − dépensé", t.soldeReel, t.soldeReel < 0 ? "neg" : "pos")}${ligne("Non alloué", "revenus − alloué", t.nonAlloue, t.nonAlloue < 0 ? "neg" : "")}</dl></div>`;
+  html += `<div class="card"><h2>${ic("soldes")}Solde par rubrique</h2>`;
   let lastG = null;
   for (const r of rs) {
-    if (r.groupe !== lastG) { html += `<div class="grp">${esc(r.groupe)}</div>`; lastG = r.groupe; }
+    if (r.groupe !== lastG) { html += titreGroupe(r.groupe); lastG = r.groupe; }
     const a = alloue(k, r.id), s = dp[r.id] || 0, rest = a - s, p = a ? s / a : (s ? 2 : 0);
-    html += `<div class="sold" onclick="dlgDetailRub('${r.id}')"><div class="t"><span><span class="code" style="color:var(--brand);font-weight:700;font-size:12px">${esc(r.code)}</span> ${esc(r.libelle.split("\n")[0])}</span><b class="${rest < 0 ? "neg" : ""}">${fmt(rest)}</b></div>
+    html += `<div class="sold" role="button" tabindex="0" onclick="dlgDetailRub('${r.id}')"><div class="t"><span><span class="code">${esc(r.code)}</span> ${esc(r.libelle.split("\n")[0])}</span><b class="${rest < 0 ? "neg" : ""}">${fmt(rest)}</b></div>
       <div class="bar"><i class="${p > 1 ? "b" : p > .85 ? "w" : ""}" style="width:${Math.min(100, p * 100)}%"></i></div>
       <div class="small muted">${fmt(s)} dépensé sur ${fmt(a)}${a ? " · " + Math.round(p * 100) + " %" : ""}</div></div>`;
   }
@@ -965,7 +1068,7 @@ function dlgDetailRub(rid) {
   openDlg(`<h2 style="margin-top:0">${esc(r.code)} · ${esc(r.libelle)}</h2>
     <p class="small">Plafond ${fmt(a)} · dépensé ${fmt(s)} · reste <b class="${a - s < 0 ? "neg" : "pos"}">${fmt(a - s)}</b></p>
     <div>${list.length ? list.map(depLigne).join("") : `<div class="empty">Aucune dépense.</div>`}</div>
-    <div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="closeDlg()">Fermer</button><button class="btn pri" onclick="closeDlg();CFG.lastRub='${rid}';setVue('depense')">Saisir une dépense</button></div>`);
+    <div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="closeDlg()">Fermer</button><button class="btn pri" onclick="closeDlg();CFG.lastRub='${rid}';setVue('depense')">${ic("plus")}Saisir une dépense</button></div>`);
 }
 
 /* ---------- Rapports ---------- */
@@ -1012,7 +1115,7 @@ function renderRapports() {
   if (!ks.length) { main.innerHTML = `<div class="empty">Aucune donnée.</div>`; return; }
   const n = Math.min(CFG.nbMois || 6, ks.length), sel = ks.filter(x => x <= k).slice(-n);
   const rows = sel.map(x => Object.assign({ k: x }, totaux(x)));
-  let html = `<div class="card"><h2>Évolution mensuelle</h2>
+  let html = `<div class="card"><h2>${ic("rapports")}Évolution mensuelle</h2>
     <div class="btns small" style="margin-bottom:6px">${[3, 6, 12, 24].map(v => `<button class="btn ${n === Math.min(v, ks.length) && (CFG.nbMois || 6) === v ? "pri" : ""}" onclick="CFG.nbMois=${v};saveCfg();renderRapports()">${v} mois</button>`).join("")}</div>
     <div class="scroll">${svgBarsMois(rows)}</div>
     <div class="legend"><span style="--c:var(--rev)">Revenus</span><span style="--c:var(--alloc)">Alloué</span><span style="--c:var(--spent)">Dépensé</span></div>
@@ -1025,17 +1128,17 @@ function renderRapports() {
   const t = totaux(k), useSpent = t.depense > 0;
   const gi = Object.keys(ga).map(label => ({ label, v: useSpent ? g[label] || 0 : ga[label] })).sort((a, b) => b.v - a.v);
   const colorOf = lbl => GROUP_COLORS[Math.max(0, GROUPES.indexOf(lbl)) % GROUP_COLORS.length];
-  html += `<div class="card"><h2>Répartition par groupe · ${moisTitre(k)}</h2><p class="small muted" style="margin:0">${useSpent ? "Montants dépensés" : "Aucune dépense encore : montants alloués"}</p>
+  html += `<div class="card"><h2>${ic("budget")}Répartition par groupe · ${moisTitre(k)}</h2><p class="small muted" style="margin:0">${useSpent ? "Montants dépensés" : "Aucune dépense encore : montants alloués"}</p>
     ${hbars(gi, useSpent ? t.depense : t.alloue, it => colorOf(it.label))}</div>`;
   // Rythme
-  html += `<div class="card"><h2>Rythme de dépense · ${moisTitre(k)}</h2>${svgRythme(k)}</div>`;
+  html += `<div class="card"><h2>${ic("rythme")}Rythme de dépense · ${moisTitre(k)}</h2>${svgRythme(k)}</div>`;
   // Top rubriques et dépassements
   const top = moisRubs(k).map(r => ({ label: r.code + " · " + r.libelle.split("\n")[0], v: dp[r.id] || 0, a: alloue(k, r.id) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 10);
-  html += `<div class="card"><h2>Top 10 des dépenses · ${moisTitre(k)}</h2>${top.length ? hbars(top, t.depense, it => it.v > it.a ? "var(--bad)" : "var(--spent)") : `<div class="empty">Aucune dépense.</div>`}</div>`;
+  html += `<div class="card"><h2>${ic("liste")}Top 10 des dépenses · ${moisTitre(k)}</h2>${top.length ? hbars(top, t.depense, it => it.v > it.a ? "var(--bad)" : "var(--spent)") : `<div class="empty">Aucune dépense.</div>`}</div>`;
   // Indicateurs
   const ep = moisRubs(k).filter(r => r.groupe === "Épargne").reduce((s, r) => s + (useSpent ? (dp[r.id] || 0) : alloue(k, r.id)), 0);
   const nbDep = depsMois(k).length, depass = moisRubs(k).filter(r => (dp[r.id] || 0) > alloue(k, r.id));
-  html += `<div class="card"><h2>Indicateurs · ${moisTitre(k)}</h2><div class="grid">
+  html += `<div class="card"><h2>${ic("ok")}Indicateurs · ${moisTitre(k)}</h2><div class="grid">
     <div class="kpi"><div class="l">Taux d'épargne</div><div class="v">${t.revenus ? Math.round(ep / t.revenus * 100) : 0} %</div></div>
     <div class="kpi"><div class="l">Taux d'exécution</div><div class="v">${t.alloue ? Math.round(t.depense / t.alloue * 100) : 0} %</div></div>
     <div class="kpi"><div class="l">Nombre de dépenses</div><div class="v">${nbDep}</div></div>
@@ -1050,7 +1153,7 @@ function renderRapports() {
     const am = vals.reduce((a, b) => a + b.a, 0) / vals.length;
     return { r, n: vals.length, moy, am, min: Math.min(...ss), max: Math.max(...ss), dep: vals.filter(v => v.s > v.a).length };
   }).filter(Boolean);
-  html += `<div class="card"><h2>Statistiques par rubrique (${sel.length} mois)</h2><div class="scroll"><table>
+  html += `<div class="card"><h2>${ic("rapports")}Statistiques par rubrique (${sel.length} mois)</h2><div class="scroll"><table>
     <tr><th>Rubrique</th><th>Plafond moy.</th><th>Dépense moy.</th><th>Min</th><th>Max</th><th>Dépass.</th></tr>
     ${stat.map(x => `<tr><td>${esc(x.r.code)} · ${esc(x.r.libelle.split("\n")[0].slice(0, 32))}</td><td>${fmtN(x.am)}</td><td>${fmtN(x.moy)}</td><td>${fmtN(x.min)}</td><td>${fmtN(x.max)}</td><td class="${x.dep ? "neg" : ""}">${x.dep}/${x.n}</td></tr>`).join("")}
     </table></div><p class="small muted">Astuce : une rubrique toujours sous-consommée peut voir son plafond réduit au profit de l'épargne.</p></div>`;
@@ -1061,35 +1164,35 @@ function renderRapports() {
 function renderReglages() {
   const main = $("#main"); if (CFG.vue !== "reglages") return;
   const od = !!Tok.get(), fsa = "showSaveFilePicker" in window;
-  main.innerHTML = `<div class="card"><h2>Synchronisation OneDrive</h2>
+  main.innerHTML = `<div class="card"><h2>${ic("nuage")}Synchronisation OneDrive</h2>
     <p class="small">État : <b class="${Sync.state === "err" ? "neg" : Sync.state === "ok" ? "pos" : ""}">${esc(Sync.msg || (od || FH.handle ? "Prête" : "Non configurée"))}</b>${CFG.lastSync ? ` · dernière synchro ${new Date(CFG.lastSync).toLocaleString("fr-FR")}` : ""}</p>
     <h2 style="margin-top:12px;font-size:14px">Méthode 1 · Compte Microsoft (ordinateur et téléphone)</h2>
     <label class="f">ID d'application (client ID)</label><input id="st_cid" value="${esc(CFG.clientId)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
     <p class="small muted">Adresse de redirection à déclarer : <code>${esc(redirectUri())}</code></p>
-    <div class="btns">${od ? `<button class="btn" onclick="Sync.run(true)">Synchroniser</button><button class="btn bad" onclick="Tok.clear();Sync.set('off','Déconnecté');render()">Déconnecter</button>`
-      : `<button class="btn pri" onclick="CFG.clientId=$('#st_cid').value.trim();saveCfg();odLogin()">Se connecter à OneDrive</button>`}</div>
+    <div class="btns">${od ? `<button class="btn" onclick="Sync.run(true)">${ic("synchro")}Synchroniser</button><button class="btn bad" onclick="Tok.clear();Sync.set('off','Déconnecté');render()">${ic("sortir")}Déconnecter</button>`
+      : `<button class="btn pri" onclick="CFG.clientId=$('#st_cid').value.trim();saveCfg();odLogin()">${ic("nuage")}Se connecter à OneDrive</button>`}</div>
     <p class="small muted">Le fichier est enregistré dans OneDrive › Applications › (nom de l'application) › budget.json.</p>
     <h2 style="margin-top:12px;font-size:14px">Méthode 2 · Fichier dans le dossier OneDrive (Windows seulement)</h2>
     ${fsa ? `<p class="small">${FH.handle ? "Fichier lié : <b>" + esc(FH.handle.name) + "</b>" : "Aucun fichier lié."}</p>
-      <div class="btns"><button class="btn" onclick="lierFichier(false)">Créer budget.json</button><button class="btn" onclick="lierFichier(true)">Ouvrir un budget.json existant</button>${FH.handle ? `<button class="btn" onclick="Sync.run(true)">Synchroniser</button><button class="btn bad" onclick="FH.forget().then(render)">Délier</button>` : ""}</div>`
+      <div class="btns"><button class="btn" onclick="lierFichier(false)">${ic("fichier")}Créer budget.json</button><button class="btn" onclick="lierFichier(true)">${ic("dossier")}Ouvrir un budget.json existant</button>${FH.handle ? `<button class="btn" onclick="Sync.run(true)">${ic("synchro")}Synchroniser</button><button class="btn bad" onclick="FH.forget().then(render)">${ic("sortir")}Délier</button>` : ""}</div>`
       : `<p class="small muted">Non disponible sur ce navigateur (utilisez Edge ou Chrome sur Windows).</p>`}
   </div>
-  <div class="card"><h2>Import / export</h2><div class="btns">
-    <button class="btn" onclick="importerExcel()">Importer un classeur Excel</button>
-    <button class="btn" onclick="exporterExcel()">Exporter en Excel</button>
-    <button class="btn" onclick="exporterJSON()">Sauvegarde (JSON)</button>
-    <button class="btn" onclick="importerJSON()">Restaurer / fusionner un JSON</button></div>
+  <div class="card"><h2>${ic("fichier")}Import et export</h2><div class="liste">
+    <button class="btn" onclick="importerExcel()">${ic("importer")}Importer un classeur Excel</button>
+    <button class="btn" onclick="exporterExcel()">${ic("exporter")}Exporter en Excel</button>
+    <button class="btn" onclick="exporterJSON()">${ic("sauver")}Sauvegarde (JSON)</button>
+    <button class="btn" onclick="importerJSON()">${ic("fusion")}Restaurer / fusionner un JSON</button></div>
     <p class="small muted">L'import Excel lit chaque onglet (ex. « DEC 2026 ») : codes en colonne B, rubriques en C, montants en D, ligne SALAIRE comme revenu, et la période dans le titre.</p></div>
-  <div class="card"><h2>Sécurité</h2>
+  <div class="card"><h2>${ic("verrou")}Sécurité</h2>
     <p class="small muted">Le mot de passe est propre à cet appareil. L'application se verrouille à chaque ouverture et après 5 minutes sans activité.</p>
-    <div class="btns"><button class="btn" onclick="dlgChangerPwd()">Changer le mot de passe</button>
-    <button class="btn" onclick="dlgNouveauCode()">Nouveau code de secours</button>
-    <button class="btn" onclick="Lock.verrouiller()">Verrouiller maintenant</button></div></div>
-  <div class="card"><h2>Dictée</h2><p class="small muted">Onglet Dépense › « Dicter une dépense ». Le son est transcrit par le service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) et demande Internet. Rien n'est enregistré avant votre validation.</p></div>
-  <div class="card"><h2>Photo de facture</h2><p class="small muted">Onglet Dépense › « Photographier une facture ». La photo est lue sur cet appareil : elle n'est ni envoyée ni conservée. Le lecteur (environ 5 Mo) est téléchargé à la première utilisation, puis fonctionne hors ligne. Rien n'est enregistré avant votre validation.</p></div>
-  <div class="card"><h2>Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
-    <div class="btns"><button class="btn bad" onclick="toutEffacer()">Effacer les données de cet appareil</button></div></div>
-  <p class="small muted" style="text-align:center">Budget Perso · v1.4</p>`;
+    <div class="liste"><button class="btn" onclick="dlgChangerPwd()">${ic("cle")}Changer le mot de passe</button>
+    <button class="btn" onclick="dlgNouveauCode()">${ic("synchro")}Nouveau code de secours</button>
+    <button class="btn" onclick="Lock.verrouiller()">${ic("verrou")}Verrouiller maintenant</button></div></div>
+  <details class="card"><summary>${ic("micro")}Dictée</summary><p class="small muted">Onglet Dépense › « Dicter ». Le son est transcrit par le service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) et demande Internet. Rien n'est enregistré avant votre validation.</p></details>
+  <details class="card"><summary>${ic("photo")}Photo de facture</summary><p class="small muted">Onglet Dépense › « Photo » ou « Galerie » (« Facture » sur ordinateur). La photo est lue sur cet appareil : elle n'est ni envoyée ni conservée. Le lecteur (environ 5 Mo) est téléchargé à la première utilisation, puis fonctionne hors ligne. Rien n'est enregistré avant votre validation.</p></details>
+  <div class="card"><h2>${ic("donnees")}Données</h2><p class="small">${Object.keys(D.rubriques).length} rubriques · ${moisKeys().length} mois · ${Object.values(D.depenses).filter(d => !d.del).length} dépenses</p>
+    <div class="btns"><button class="btn bad" onclick="toutEffacer()">${ic("suppr")}Effacer les données de cet appareil</button></div></div>
+  <p class="small muted" style="text-align:center">Budget Perso · v1.5</p>`;
 }
 async function lierFichier(open) {
   try {
@@ -1342,7 +1445,12 @@ setInterval(() => Lock.controler(), 10000);
 
 /* ==================== Démarrage ==================== */
 $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setVue(b.dataset.v); });
-$("#moisSel").addEventListener("change", e => { Voix.annuler(); Facture.annuler(); CFG.mois = e.target.value; saveCfg(); render(); });
+const allerMois = k => { if (!k) return; Voix.annuler(); Facture.annuler(); CFG.mois = k; saveCfg(); render(); };
+$("#moisSel").addEventListener("change", e => allerMois(e.target.value));
+$("#moisPrec").onclick = () => { const ks = moisKeys(); allerMois(ks[ks.indexOf(CFG.mois) - 1]); };
+$("#moisSuiv").onclick = () => { const ks = moisKeys(); allerMois(ks[ks.indexOf(CFG.mois) + 1]); };
+$("#syncBtn").onclick = async () => { if (!Tok.get() && !FH.handle) { setVue("reglages"); toast("Configurez d'abord OneDrive"); return; } await Sync.run(true); toast(Sync.msg); };
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches?.("[role=button]")) e.target.click(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; Lock.controler(); if (!Lock.locked) Sync.run(); });
 (async function init() {
   try { await odHandleRedirect(); } catch (e) { toast("Connexion OneDrive : " + e.message, 5000); }
